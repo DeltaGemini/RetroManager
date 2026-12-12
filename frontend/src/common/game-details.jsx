@@ -212,6 +212,13 @@ function GameDetails({ system, systemLabel, game, path, seed, actions, notify, o
     const [deleting, setDeleting] = React.useState(false);
     const [picturePref, setPicturePref] = useGdPicture();
     const [manualOpen, setManualOpen] = React.useState(false);
+    // The manual: in the phone app, the phone's own PDF app has it (the app's page can't show a PDF);
+    // a browser that can't show one in the page (a phone's) opens it in a tab of its own
+    const openManual = () => {
+        if (gdPhone && gdPhone.openManual) gdPhone.openManual(shown.manuals, gdTitle(shown.name || shown.title));
+        else if (!gdPhone && navigator.pdfViewerEnabled === false) window.open(gdMedia(shown.manuals), '_blank', 'noopener');
+        else setManualOpen(true);
+    };
     const [pictureOpen, setPictureOpen] = React.useState(false);
     // Without the page's own way of saying what happened, it's said in the panel
     const [problem, setProblem] = React.useState(null);
@@ -343,7 +350,7 @@ function GameDetails({ system, systemLabel, game, path, seed, actions, notify, o
                                         {gdPhone.chooseEmulator && romPath && shown.phone_playable && (
                                             <button role="menuitem" onClick={() => gdPhone.chooseEmulator(system, romPath, gdTitle(shown.name || shown.title))}>{gdIcon('sliders')}Choose emulator</button>
                                         )}
-                                        {shown.manuals && <button role="menuitem" onClick={() => setManualOpen(true)}>{gdIcon('book')}Manual</button>}
+                                        {shown.manuals && <button role="menuitem" onClick={openManual}>{gdIcon('book')}Manual</button>}
                                         {gdPhone.removeLocal && romPath && gdHere(system, romPath) && (
                                             <button role="menuitem" onClick={() => gdPhone.removeLocal(system, romPath, gdTitle(shown.name || shown.title))}>{gdIcon('phone')}Remove from phone</button>
                                         )}
@@ -354,7 +361,7 @@ function GameDetails({ system, systemLabel, game, path, seed, actions, notify, o
                                 )}
                             </div>
                         )}
-                        {!gdPhone && !draft && shown.manuals && <button className="gd-btn" onClick={() => setManualOpen(true)}>📖 Manual</button>}
+                        {!gdPhone && !draft && shown.manuals && <button className="gd-btn" onClick={openManual}>📖 Manual</button>}
                         {!draft && actions}
                         {/* Edit and delete, which become save and cancel while editing */}
                         {full && (draft ? <>

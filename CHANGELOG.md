@@ -6,9 +6,12 @@ Each version's big changes, then the bugs found and fixed since the version befo
 
 (Renamed to the version, with its date, when it's released.)
 
+With the phone app 1.495293.
+
 ### Big changes
 
 1. **Only the systems on your phone**: in the phone app, the Console settings can hide the systems that have no games on this phone.
+2. **Manuals in the phone's own PDF app**: the phone app's Manual opens the game's manual in whatever PDF app the phone has, from the copy kept with the game's pictures, so it works with no connection too (it's fetched first if it isn't on the phone yet). A phone's browser opens a manual in a tab of its own; a computer's still shows it over the page.
 
 ### Bugs fixed
 

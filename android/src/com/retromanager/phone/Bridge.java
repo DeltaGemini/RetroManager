@@ -439,6 +439,33 @@ final class Bridge {
         if (problem != null) app.say("No browser opened: " + problem);
     }
 
+    /** A game's manual (`path` as /api/media/ has it), opened in the phone's own PDF
+     *  app: the WebView can't show one. The copy in the media folder is used, which
+     *  works with no connection; with none there yet it's fetched there first. */
+    @JavascriptInterface public void openManual(String path, String name) {
+        if (path == null || path.isEmpty() || path.startsWith("/") || path.contains("..")) return;
+        Folder folder = app.folder();
+        if (folder == null) { app.say("No manual opened: choose the RetroArch folder first"); return; }
+        new Thread(() -> {
+            String place = "media/" + path;
+            try {
+                if (folder.stat(place) == null && !app.player.saves.fetchMediaFile(folder, path, null)) {
+                    app.say("Couldn't get the manual from RetroManager");
+                    return;
+                }
+            } catch (java.io.IOException e) {
+                app.say(app.cache.offline() ? "The manual isn't on this phone yet: it needs a connection to RetroManager" : "Couldn't get the manual from RetroManager");
+                return;
+            }
+            Intent intent = new Intent(Intent.ACTION_VIEW).setDataAndType(folder.document(place), "application/pdf")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            app.runOnUiThread(() -> {
+                String problem = app.start(intent);
+                if (problem != null) app.say("No app on this phone opened " + (name == null || name.isEmpty() ? "the manual" : name + "'s manual") + ": " + problem);
+            });
+        }).start();
+    }
+
     @JavascriptInterface public String version() {
         return app.VERSION;
     }

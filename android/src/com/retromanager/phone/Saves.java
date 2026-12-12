@@ -628,26 +628,37 @@ final class Saves {
                     String stamp = stamps == null ? "" : stamps.optString(path), got = prefs.synced("mstamp|" + path);
                     if (path.isEmpty()) continue;
                     if (folder.stat(place) != null && (got == null || stamp.isEmpty() || got.equals(stamp))) continue;
-                    StringBuilder address = new StringBuilder("/api/media");
-                    for (String part : path.split("/")) address.append('/').append(Uri.encode(part));
-                    HttpURLConnection connection = player.open(address.toString(), "GET");
-                    try {
-                        if (connection.getResponseCode() != 200) continue;
-                        String partial = place.substring(0, place.lastIndexOf('/') + 1) + ".syncthing." + Folder.clean(path.substring(path.lastIndexOf('/') + 1)) + ".tmp";
-                        try (InputStream in = connection.getInputStream(); OutputStream out = folder.write(partial)) {
-                            OfflineCache.copy(in, out);
-                        }
-                        if (!folder.rename(partial, path.substring(path.lastIndexOf('/') + 1))) folder.delete(partial);
-                        else prefs.synced("mstamp|" + path, stamp.isEmpty() ? "-" : stamp);
-                    } finally {
-                        connection.disconnect();
-                    }
+                    fetchMediaFile(folder, path, stamp);
                 }
                 prefs.synced(done, now);
             } catch (IOException e) {
                 // the rest another time
             }
         });
+    }
+
+    /** One of the server's media files (a path as /api/media/ has it), fetched to
+     *  the phone's media folder. Whether it's there now. */
+    boolean fetchMediaFile(Folder folder, String path, String stamp) throws IOException {
+        String place = "media/" + path;
+        StringBuilder address = new StringBuilder("/api/media");
+        for (String part : path.split("/")) address.append('/').append(Uri.encode(part));
+        HttpURLConnection connection = player.open(address.toString(), "GET");
+        try {
+            if (connection.getResponseCode() != 200) return false;
+            String partial = place.substring(0, place.lastIndexOf('/') + 1) + ".syncthing." + Folder.clean(path.substring(path.lastIndexOf('/') + 1)) + ".tmp";
+            try (InputStream in = connection.getInputStream(); OutputStream out = folder.write(partial)) {
+                OfflineCache.copy(in, out);
+            }
+            if (!folder.rename(partial, path.substring(path.lastIndexOf('/') + 1))) {
+                folder.delete(partial);
+                return false;
+            }
+            prefs.synced("mstamp|" + path, stamp == null || stamp.isEmpty() ? "-" : stamp);
+            return true;
+        } finally {
+            connection.disconnect();
+        }
     }
 
     void watch(JSONObject game) throws JSONException {
