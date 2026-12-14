@@ -15,6 +15,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.provider.DocumentsContract;
 import android.text.InputType;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
@@ -443,26 +444,37 @@ final class Bridge {
      *  app: the WebView can't show one. The copy in the media folder is used, which
      *  works with no connection; with none there yet it's fetched there first. */
     @JavascriptInterface public void openManual(String path, String name) {
-        if (path == null || path.isEmpty() || path.startsWith("/") || path.contains("..")) return;
+        Log.i(Player.TAG, "Manual asked for: " + path);
+        String what = name == null || name.isEmpty() ? "the manual" : name + "'s manual";
+        boolean bad = path == null || path.isEmpty() || path.startsWith("/");
+        for (String part : bad ? new String[0] : path.split("/")) bad |= part.equals("..");
+        if (bad) { app.say("No manual opened: RetroManager gave it as \"" + path + "\""); return; }
         Folder folder = app.folder();
         if (folder == null) { app.say("No manual opened: choose the RetroArch folder first"); return; }
         new Thread(() -> {
             String place = "media/" + path;
             try {
                 if (folder.stat(place) == null && !app.player.saves.fetchMediaFile(folder, path, null)) {
-                    app.say("Couldn't get the manual from RetroManager");
+                    app.say("Couldn't get " + what + " from RetroManager");
                     return;
                 }
+                Uri document = folder.document(place);
+                Log.i(Player.TAG, "Opening " + place + " as " + document);
+                // (clipped to the intent as well, as a game handed to an emulator is: some apps read it only then)
+                Intent intent = new Intent(Intent.ACTION_VIEW).setDataAndType(document, "application/pdf")
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                intent.setClipData(android.content.ClipData.newRawUri("manual", document));
+                app.runOnUiThread(() -> {
+                    String problem = app.start(intent);
+                    if (problem != null) app.say("No app on this phone opened " + what + ": " + problem);
+                });
             } catch (java.io.IOException e) {
-                app.say(app.cache.offline() ? "The manual isn't on this phone yet: it needs a connection to RetroManager" : "Couldn't get the manual from RetroManager");
-                return;
+                app.say(app.cache.offline() ? what + " isn't on this phone yet: it needs a connection to RetroManager" : "Couldn't get " + what + " from RetroManager: " + e.getMessage());
+            } catch (RuntimeException e) {
+                // (whatever else went wrong is said, not left as nothing happening)
+                Log.e(Player.TAG, "Opening " + place, e);
+                app.say("Couldn't open " + what + ": " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
             }
-            Intent intent = new Intent(Intent.ACTION_VIEW).setDataAndType(folder.document(place), "application/pdf")
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-            app.runOnUiThread(() -> {
-                String problem = app.start(intent);
-                if (problem != null) app.say("No app on this phone opened " + (name == null || name.isEmpty() ? "the manual" : name + "'s manual") + ": " + problem);
-            });
         }).start();
     }
 

@@ -6,7 +6,7 @@ Each version's big changes, then the bugs found and fixed since the version befo
 
 (Renamed to the version, with its date, when it's released.)
 
-With the phone app 1.495293.
+With the phone app 1.501020.
 
 ### Big changes
 

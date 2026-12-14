@@ -147,7 +147,9 @@ function GDMedia({ system, game, notify, onUploaded }) {
                     return (
                         <div key={folder} className={`gd-media-tile${path ? '' : ' gd-media-missing'}`}>
                             {path ? (
-                                <a href={gdMedia(path)} target="_blank" rel="noopener noreferrer" title={`Open the ${label.toLowerCase()}`}>
+                                <a href={gdMedia(path)} target="_blank" rel="noopener noreferrer" title={`Open the ${label.toLowerCase()}`}
+                                    // (in the phone app, which has no tabs, the manual goes to the phone's own PDF app)
+                                    onClick={folder === 'manuals' && gdPhone && gdPhone.openManual ? (e) => { e.preventDefault(); gdPhone.openManual(path, gdTitle(game.name || game.title)); } : undefined}>
                                     {icon ? <span className="gd-media-icon" aria-hidden="true">{icon}</span>
                                         : <img src={gdThumb(path, 160, stamps[folder])} alt="" loading="lazy" draggable={false} />}
                                 </a>

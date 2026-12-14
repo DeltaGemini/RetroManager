@@ -102,6 +102,12 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptCookie(true);
         web.addJavascriptInterface(new Bridge(this), "RMApp");
         web.setWebChromeClient(new WebChromeClient() {
+            // The page's warnings and errors, in the phone's log (adb logcat -s RetroManager), where they can be looked into
+            @Override public boolean onConsoleMessage(android.webkit.ConsoleMessage message) {
+                if (message.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR || message.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.WARNING)
+                    android.util.Log.w(Player.TAG, "Page: " + message.message() + " (" + message.sourceId() + ":" + message.lineNumber() + ")");
+                return false;
+            }
             // "Choose files", on the Add games page: the phone's own file picker
             @Override public boolean onShowFileChooser(WebView view, android.webkit.ValueCallback<Uri[]> chosen, FileChooserParams params) {
                 if (picking != null) picking.onReceiveValue(null);
@@ -549,6 +555,7 @@ public class MainActivity extends Activity {
     }
 
     void say(String message) {
+        android.util.Log.i(Player.TAG, "Said: " + message);
         runOnUiThread(() -> Toast.makeText(this, message, Toast.LENGTH_LONG).show());
     }
 
