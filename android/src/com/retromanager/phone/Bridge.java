@@ -445,12 +445,26 @@ final class Bridge {
      *  works with no connection; with none there yet it's fetched there first. */
     @JavascriptInterface public void openManual(String path, String name) {
         Log.i(Player.TAG, "Manual asked for: " + path);
-        String what = name == null || name.isEmpty() ? "the manual" : name + "'s manual";
+        openMedia(path, name == null || name.isEmpty() ? "the manual" : name + "'s manual", "application/pdf");
+    }
+
+    // A game's video, in the phone's own video player (the app has no tabs to open it in)
+    @JavascriptInterface public void openVideo(String path, String name) {
+        Log.i(Player.TAG, "Video asked for: " + path);
+        String extension = path == null ? "" : path.substring(path.lastIndexOf('.') + 1).toLowerCase(java.util.Locale.ROOT);
+        String type = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension);
+        openMedia(path, name == null || name.isEmpty() ? "the video" : name + "'s video",
+                type != null && type.startsWith("video/") ? type : "video/*");
+    }
+
+    // Opens media/<path> in the RetroArch folder in whichever app on the phone views
+    // that type, fetching it from RetroManager first if the phone hasn't got it
+    private void openMedia(String path, String what, String type) {
         boolean bad = path == null || path.isEmpty() || path.startsWith("/");
         for (String part : bad ? new String[0] : path.split("/")) bad |= part.equals("..");
-        if (bad) { app.say("No manual opened: RetroManager gave it as \"" + path + "\""); return; }
+        if (bad) { app.say("Couldn't open " + what + ": RetroManager gave it as \"" + path + "\""); return; }
         Folder folder = app.folder();
-        if (folder == null) { app.say("No manual opened: choose the RetroArch folder first"); return; }
+        if (folder == null) { app.say("Couldn't open " + what + ": choose the RetroArch folder first"); return; }
         new Thread(() -> {
             String place = "media/" + path;
             try {
@@ -459,17 +473,17 @@ final class Bridge {
                     return;
                 }
                 Uri document = folder.document(place);
-                Log.i(Player.TAG, "Opening " + place + " as " + document);
+                Log.i(Player.TAG, "Opening " + place + " as " + document + " (" + type + ")");
                 // (clipped to the intent as well, as a game handed to an emulator is: some apps read it only then)
-                Intent intent = new Intent(Intent.ACTION_VIEW).setDataAndType(document, "application/pdf")
+                Intent intent = new Intent(Intent.ACTION_VIEW).setDataAndType(document, type)
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                intent.setClipData(android.content.ClipData.newRawUri("manual", document));
+                intent.setClipData(android.content.ClipData.newRawUri("media", document));
                 app.runOnUiThread(() -> {
                     String problem = app.start(intent);
                     if (problem != null) app.say("No app on this phone opened " + what + ": " + problem);
                 });
             } catch (java.io.IOException e) {
-                app.say(app.cache.offline() ? what + " isn't on this phone yet: it needs a connection to RetroManager" : "Couldn't get " + what + " from RetroManager: " + e.getMessage());
+                app.say(app.cache.offline() ? Character.toUpperCase(what.charAt(0)) + what.substring(1) + " isn't on this phone yet: it needs a connection to RetroManager" : "Couldn't get " + what + " from RetroManager: " + e.getMessage());
             } catch (RuntimeException e) {
                 // (whatever else went wrong is said, not left as nothing happening)
                 Log.e(Player.TAG, "Opening " + place, e);

@@ -146,7 +146,8 @@ function GDPicture({ name, url, onClose }) {
     return ReactDOM.createPortal(
         <div className="gd-picture-view" role="dialog" aria-label={`${name}: picture`} onClick={onClose}>
             <img src={url} alt={name} />
-            <a className="gd-picture-full" href={url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}>Full size ↗</a>
+            {/* (the phone app has no tabs to open it in) */}
+            {!gdPhone && <a className="gd-picture-full" href={url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}>Full size ↗</a>}
         </div>,
         document.body
     );

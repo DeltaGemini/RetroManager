@@ -101,7 +101,8 @@ function GDFactsEdit({ draft, set }) {
 function GDMedia({ system, game, notify, onUploaded }) {
     const [busy, setBusy] = React.useState(null);
     const [stamps, setStamps] = React.useState({});   // folder -> when it was replaced here, so the new picture shows
-    React.useEffect(() => { setStamps({}); setBusy(null); }, [system, game.path]);
+    const [picture, setPicture] = React.useState(null);   // the folder whose picture is shown over the page, in the phone app
+    React.useEffect(() => { setStamps({}); setBusy(null); setPicture(null); }, [system, game.path]);
     const have = GD_MEDIA.filter(([folder]) => game[folder]).length;
 
     const upload = async (folder, label, file) => {
@@ -136,6 +137,16 @@ function GDMedia({ system, game, notify, onUploaded }) {
         setBusy(null);
     };
 
+    // The phone app has no tabs, so a tile's link would go nowhere: the manual goes
+    // to the phone's own PDF app, the video to its video player and a picture is
+    // shown over the page
+    const openInApp = (folder, path) => {
+        const name = gdTitle(game.name || game.title);
+        if (folder === 'manuals') { if (gdPhone.openManual) gdPhone.openManual(path, name); }
+        else if (folder === 'videos') { if (gdPhone.openVideo) gdPhone.openVideo(path, name); }
+        else setPicture(folder);
+    };
+
     return (
         <GDSection id="media" title="Media" summary={`${have} of ${GD_MEDIA.length}`}>
             <div className="gd-media">
@@ -148,8 +159,7 @@ function GDMedia({ system, game, notify, onUploaded }) {
                         <div key={folder} className={`gd-media-tile${path ? '' : ' gd-media-missing'}`}>
                             {path ? (
                                 <a href={gdMedia(path)} target="_blank" rel="noopener noreferrer" title={`Open the ${label.toLowerCase()}`}
-                                    // (in the phone app, which has no tabs, the manual goes to the phone's own PDF app)
-                                    onClick={folder === 'manuals' && gdPhone && gdPhone.openManual ? (e) => { e.preventDefault(); gdPhone.openManual(path, gdTitle(game.name || game.title)); } : undefined}>
+                                    onClick={gdPhone ? (e) => { e.preventDefault(); openInApp(folder, path); } : undefined}>
                                     {icon ? <span className="gd-media-icon" aria-hidden="true">{icon}</span>
                                         : <img src={gdThumb(path, 160, stamps[folder])} alt="" loading="lazy" draggable={false} />}
                                 </a>
@@ -167,6 +177,7 @@ function GDMedia({ system, game, notify, onUploaded }) {
                     );
                 })}
             </div>
+            {picture && game[picture] && <GDPicture name={gdTitle(game.name || game.title)} url={gdMedia(game[picture]) + (stamps[picture] ? `?v=${stamps[picture]}` : '')} onClose={() => setPicture(null)} />}
         </GDSection>
     );
 }

@@ -6,7 +6,7 @@ Each version's big changes, then the bugs found and fixed since the version befo
 
 (Renamed to the version, with its date, when it's released.)
 
-With the phone app 1.501020.
+With the phone app 1.501033.
 
 ### Big changes
 
@@ -15,6 +15,7 @@ With the phone app 1.501020.
 
 ### Bugs fixed
 
+- The phone app: the game panel's Media pictures and Video did nothing when tapped (they opened in a new tab, which the app hasn't got). A picture now shows over the page, as large as fits, and the video plays in the phone's own video player, from the copy kept with the game's pictures (fetched first if it isn't on the phone yet).
 - The Starship Panels themes: the header's elbow was empty on a phone (the theme hides the logo, and narrow screens hide the name). RetroManager's name is its title now, in tall capitals, always in the phone app and wherever a page has room beside its links.
 
 ## 2.5.1 (18 October 2026)
