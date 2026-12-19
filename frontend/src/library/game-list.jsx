@@ -3,7 +3,7 @@
 // Part of the library page (index.html), which loads these files in order;
 // they share one global scope, so each can use what the ones before it define.
 
-function GameList({ games, selectedGame, onGameSelect, onScan, onReload, scanning, loading, system, showNotification }) {
+function GameList({ extraActions, games, selectedGame, onGameSelect, onScan, onReload, scanning, loading, system, showNotification }) {
     const [settingsOpen, setSettingsOpen] = React.useState(false);
     const [collectOpen, setCollectOpen] = React.useState(false);
     // The header's "Bulk" menu closes on a click outside it, or Escape
@@ -44,6 +44,7 @@ function GameList({ games, selectedGame, onGameSelect, onScan, onReload, scannin
     return (
         <SharedGameList games={games} selectedGame={selectedGame} onGameSelect={onGameSelect} loading={loading} system={system} onEdit={editGame}
             actions={<>
+                        {extraActions}
                         <button className="btn btn-secondary btn-small" onClick={onScan} disabled={scanning || !system}>{scanning ? 'Scanning...' : 'Scan'}</button>
                         <span ref={bulkMenuRef} style={{position: 'relative'}}>
                             <button className="btn btn-secondary btn-small" onClick={() => setBulkMenu(o => !o)} disabled={!system || !games.length}

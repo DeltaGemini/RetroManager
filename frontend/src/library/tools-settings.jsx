@@ -99,6 +99,7 @@ function SettingsPanel({ onClose, showNotification }) {
             {groups && (
                 <>
                     <div style={{maxHeight: '60vh', overflowY: 'auto', paddingRight: 6}}>
+                        <LibraryColumnsSettings />
                         {groups.map(group => (
                             <fieldset key={group.title} style={{border: 'none', borderTop: '1px solid var(--border-color)', padding: '12px 0 4px', margin: 0}}>
                                 <legend style={{fontSize: 14, fontWeight: 700, color: 'var(--accent-pink)', paddingRight: 8}}>{group.title}</legend>

@@ -9,8 +9,9 @@ function App() {
     const [selectedGame, setSelectedGame] = useState(null);
     const [loading, setLoading] = useState(true);
     const [notification, setNotification] = useState(null);
-    const [columnWidths, setColumnWidths] = React.useState({ sidebar: 375, gameList: 500, detailPanel: 0 });
-    const [resizing, setResizing] = React.useState(null);
+    // The columns' widths, and whether Systems is hidden (src/library/columns.jsx)
+    const columns = useLibraryColumns();
+    const [pageWidth, setPageWidth] = React.useState(window.innerWidth);
     const [mobileStep, setMobileStep] = React.useState(0); // 0: sidebar, 1: game list, 2: details
     const [isMobile, setIsMobile] = React.useState(window.innerWidth < 900);
     const [scanResult, setScanResult] = useState(null);
@@ -38,7 +39,7 @@ function App() {
     });
 
     useEffect(() => {
-        const handleResize = () => setIsMobile(window.innerWidth < 900);
+        const handleResize = () => { setIsMobile(window.innerWidth < 900); setPageWidth(window.innerWidth); };
         window.addEventListener('resize', handleResize);
         return () => window.removeEventListener('resize', handleResize);
     }, []);
@@ -95,40 +96,6 @@ function App() {
             try { window.history.replaceState(window.history.state, '', address); } catch (e) {}
         }
     }, [selectedSystem?.name, selectedGame?.path, mobileStep, isMobile, systems.length]);
-
-    useEffect(() => {
-        if (!resizing) return;
-
-        // provide visual feedback and prevent text selection while resizing
-        const prevCursor = document.body.style.cursor;
-        const prevUserSelect = document.body.style.userSelect;
-        document.body.style.cursor = 'col-resize';
-        document.body.style.userSelect = 'none';
-
-        const handleMouseMove = (e) => {
-            if (resizing === 'sidebar') {
-                const newWidth = Math.max(150, Math.min(500, e.clientX));
-                setColumnWidths(prev => ({ ...prev, sidebar: newWidth }));
-            } else if (resizing === 'detailPanel') {
-                const newWidth = Math.max(250, Math.min(600, window.innerWidth - e.clientX));
-                setColumnWidths(prev => ({ ...prev, detailPanel: newWidth }));
-            }
-        };
-
-        const handleMouseUp = () => {
-            setResizing(null);
-        };
-
-        document.addEventListener('mousemove', handleMouseMove);
-        document.addEventListener('mouseup', handleMouseUp);
-
-        return () => {
-            document.removeEventListener('mousemove', handleMouseMove);
-            document.removeEventListener('mouseup', handleMouseUp);
-            document.body.style.cursor = prevCursor;
-            document.body.style.userSelect = prevUserSelect;
-        };
-    }, [resizing]);
 
     const loadStats = async () => {
         try {
@@ -351,38 +318,49 @@ function App() {
         setTimeout(() => setNotification(null), 3000);
     };
 
-    const onResizeStart = (column, e) => {
-        if (e && e.preventDefault) e.preventDefault();
-        setResizing(column);
-    };
-
     if (loading && systems.length === 0) return (
         <div className="loading"><div className="spinner"></div></div>
     );
 
     const lastScan = selectedSystem ? lastScans[selectedSystem.name] : null;
+    // On a computer: the columns at their widths, with a line to drag between each two
+    const widths = LIBRARY_COLUMNS.fit(columns, pageWidth);
+    const hideSystems = !isMobile && columns.hideSystems;
+    const handles = isMobile ? [] : [
+        !hideSystems && { column: 'systems', label: 'Resize the Systems column', left: widths.systems },
+        { column: 'games', label: 'Resize the Games column', left: (hideSystems ? 0 : widths.systems + 1) + widths.games },
+    ].filter(Boolean);
+    const systemsToggle = isMobile ? null : (
+        <button className="btn btn-secondary btn-small col-toggle" aria-controls="library-systems" aria-expanded={!hideSystems}
+            title={hideSystems ? 'Show the systems column again' : 'Give the games the systems column\'s room'}
+            onClick={() => LIBRARY_COLUMNS.set({ hideSystems: !hideSystems })}>{hideSystems ? 'Show systems' : 'Hide systems'}</button>
+    );
     return (
         <div className="app-shell">
         <RM.Header active="library" onTool={setTool} />
         <LibraryBar stats={stats} system={selectedSystem} game={selectedGame} lastScan={lastScan} isMobile={isMobile}
             onBack={isMobile && mobileStep > 0 ? handleBack : null}
             context={isMobile && mobileStep > 0 ? (selectedSystem?.full_name || selectedSystem?.name) : null} />
-        <div className="app-container" style={{
-            gridTemplateColumns: isMobile ? '1fr' : `${columnWidths.sidebar}px ${columnWidths.gameList}px 1fr`
+        <div className={`app-container${hideSystems ? ' systems-hidden' : ''}`} style={{
+            gridTemplateColumns: isMobile ? '1fr' : hideSystems ? `${widths.games}px minmax(0, 1fr)` : `${widths.systems}px ${widths.games}px minmax(0, 1fr)`
         }}>
+            {handles.map(h => <ColumnHandle key={h.column} {...h} width={widths[h.column]}
+                max={LIBRARY_COLUMNS.maxFor(h.column, widths, columns, pageWidth)}
+                onChange={(w, keep) => LIBRARY_COLUMNS.set({ [h.column]: w }, keep)} />)}
             {isMobile ? (
-                mobileStep === 0 ? <Sidebar systems={systems} selectedSystem={selectedSystem} onSystemSelect={handleSystemSelect} onOpenGame={openGame} onResizeStart={onResizeStart} /> : null
+                mobileStep === 0 ? <Sidebar systems={systems} selectedSystem={selectedSystem} onSystemSelect={handleSystemSelect} onOpenGame={openGame} /> : null
             ) : (
-                <Sidebar systems={systems} selectedSystem={selectedSystem} onSystemSelect={handleSystemSelect} onOpenGame={openGame} onResizeStart={onResizeStart} />
+                // (hidden, not gone, so its search and filters are still there when it's shown again)
+                <Sidebar systems={systems} selectedSystem={selectedSystem} onSystemSelect={handleSystemSelect} onOpenGame={openGame} hidden={hideSystems} />
             )}
             {isMobile ? (
                 mobileStep === 1 ? (
                     <div style={{ position: 'relative', height: '100%', minHeight: 0 }}>
-                        <GameList games={games} selectedGame={selectedGame} onGameSelect={handleGameSelect} onScan={handleScanSystem} onReload={reloadGamesAndSystems} scanning={scanning} loading={loading} system={selectedSystem} showNotification={showNotification} />
+                        <GameList extraActions={systemsToggle} games={games} selectedGame={selectedGame} onGameSelect={handleGameSelect} onScan={handleScanSystem} onReload={reloadGamesAndSystems} scanning={scanning} loading={loading} system={selectedSystem} showNotification={showNotification} />
                     </div>
                 ) : null
             ) : (
-                <GameList games={games} selectedGame={selectedGame} onGameSelect={handleGameSelect} onScan={handleScanSystem} onReload={reloadGamesAndSystems} scanning={scanning} loading={loading} system={selectedSystem} showNotification={showNotification} />
+                <GameList extraActions={systemsToggle} games={games} selectedGame={selectedGame} onGameSelect={handleGameSelect} onScan={handleScanSystem} onReload={reloadGamesAndSystems} scanning={scanning} loading={loading} system={selectedSystem} showNotification={showNotification} />
             )}
             {isMobile ? (
                 mobileStep === 2 ? (

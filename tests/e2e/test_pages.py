@@ -151,3 +151,61 @@ def test_the_sign_in_page_asks_an_admin_for_their_pin_then_goes_on(page, server)
     page.keyboard.press("Enter")
     page.wait_for_url(lambda url: urlparse(url).path == "/stats")   # (its own address ends in "next=/stats")
     assert tried == [{"profile": "family", "pin": "1234"}]
+
+
+def test_the_library_columns_can_be_dragged_hidden_and_reset(page, phone):
+    """src/library/columns.jsx: the lines between the Library's columns, Hide systems, and Settings' Reset."""
+    page.goto("/")
+    sidebar, games = page.locator(".sidebar"), page.locator(".game-list")
+    expect(sidebar).to_be_visible()
+    width = lambda el: round(el.bounding_box()["width"])
+    assert width(sidebar) == 375 and width(games) == 500           # the usual widths, as before
+
+    # Dragging the line after Systems makes it wider, and it's remembered
+    line = page.get_by_role("separator", name="Resize the Systems column")
+    box = line.bounding_box()
+    x, y = box["x"] + box["width"] / 2, box["y"] + 200
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x + 60, y, steps=4)
+    page.mouse.move(x + 100, y, steps=4)
+    page.mouse.up()
+    assert abs(width(sidebar) - 475) <= 2
+    page.reload()
+    expect(sidebar).to_be_visible()
+    assert abs(width(sidebar) - 475) <= 2
+
+    # The keys: an arrow moves the line, Enter (or a double-click) puts it back
+    lines = page.get_by_role("separator", name="Resize the Games column")
+    lines.focus()
+    page.keyboard.press("ArrowRight")
+    assert width(games) == 516
+    page.keyboard.press("Shift+ArrowLeft")
+    assert width(games) == 452
+    page.keyboard.press("Enter")
+    assert width(games) == 500
+    line.dblclick()
+    assert width(sidebar) == 375
+
+    # Hide systems gives the games its room; Settings shows it again and resets the widths
+    page.keyboard.press("Tab")
+    page.get_by_role("button", name="Hide systems").click()
+    expect(sidebar).to_be_hidden()
+    expect(page.get_by_role("separator", name="Resize the Systems column")).to_have_count(0)
+    assert games.bounding_box()["x"] < 5
+    lines.focus()
+    page.keyboard.press("ArrowRight")
+    assert width(games) == 516
+    page.goto("/?tool=settings")
+    page.get_by_role("button", name="Reset columns").click()
+    expect(page.get_by_text("Columns are back to their usual widths.")).to_be_visible()
+    assert page.evaluate("localStorage.getItem('retromanager.columns')") is None
+    page.get_by_role("button", name="Close", exact=True).last.click()
+    expect(sidebar).to_be_visible()
+    assert width(sidebar) == 375 and width(games) == 500
+
+    # A phone shows one column at a time: nothing to drag, nothing to hide
+    phone.goto("/")
+    expect(phone.locator(".sidebar")).to_be_visible()
+    expect(phone.get_by_role("separator")).to_have_count(0)
+    expect(phone.get_by_role("button", name="Hide systems")).to_have_count(0)

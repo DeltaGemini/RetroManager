@@ -81,7 +81,25 @@ body {
     gap: 1px;
     background: var(--border-color);
     user-select: none;
+    position: relative;
 }
+.app-container > .sidebar, .app-container > .game-list, .app-container > .detail-panel { min-width: 0; }
+.app-container > .sidebar[hidden] { display: none; }
+
+/* The lines to drag between the Library's columns (src/library/columns.jsx):
+   invisible until pointed at, dragged or focused, then the theme's accent */
+.col-handle {
+    position: absolute; top: 0; bottom: 0; z-index: 20; width: 12px; margin-left: -6px;
+    cursor: col-resize; touch-action: none;
+}
+.col-handle::after {
+    content: ""; position: absolute; top: 0; bottom: 0; left: 5px; width: 2px;
+    background: transparent; transition: background-color 0.15s ease;
+}
+.col-handle:hover::after, .col-handle.dragging::after, .col-handle:focus-visible::after { background: var(--accent-pink); }
+.col-handle:focus { outline: none; }
+html.col-dragging, html.col-dragging * { cursor: col-resize !important; user-select: none; }
+@media (pointer: coarse) { .col-handle { width: 24px; margin-left: -12px; } .col-handle::after { left: 11px; } }
 
 /* Sidebar */
 .sidebar {
@@ -187,7 +205,11 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    /* (a narrow Games column: its buttons go under the heading rather than squash it) */
+    flex-wrap: wrap;
+    gap: 8px;
 }
+.game-list-header-title h2 { white-space: nowrap; }
 
 .game-list-header h2 {
     color: var(--accent-pink);
