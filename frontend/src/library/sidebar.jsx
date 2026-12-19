@@ -12,7 +12,7 @@ const SYSTEM_SORTS = {
     generation: (a, b) => generationGroup(a.name).rank - generationGroup(b.name).rank || (a.full_name || a.name).localeCompare(b.full_name || b.name),
 };
 
-function Sidebar({ systems, selectedSystem, onSystemSelect, onOpenGame, onResizeStart }) {
+function Sidebar({ systems, selectedSystem, onSystemSelect, onOpenGame, hidden }) {
     const remembered = (key, fallback) => { try { return localStorage.getItem(key) || fallback; } catch (e) { return fallback; } };
     const [sortMode, setSortModeState] = React.useState(() => SYSTEM_SORTS[remembered('retromanager.systemSort', '')] ? remembered('retromanager.systemSort', '') : 'roms');
     const setSortMode = (m) => { setSortModeState(m); try { localStorage.setItem('retromanager.systemSort', m); } catch (e) {} };
@@ -65,7 +65,7 @@ function Sidebar({ systems, selectedSystem, onSystemSelect, onOpenGame, onResize
     const getSystemImg = RM.systems.imageOf;
 
     return (
-        <div className="sidebar">
+        <div className="sidebar" id="library-systems" hidden={hidden}>
             <div className="sidebar-header">
                 <div className="sidebar-header-title">
                     <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,marginBottom:0}}>

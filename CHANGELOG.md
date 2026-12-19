@@ -12,6 +12,7 @@ With the phone app 1.501033.
 
 1. **Only the systems on your phone**: in the phone app, the Console settings can hide the systems that have no games on this phone.
 2. **Manuals in the phone's own PDF app**: the phone app's Manual opens the game's manual in whatever PDF app the phone has, from the copy kept with the game's pictures, so it works with no connection too (it's fetched first if it isn't on the phone yet). A phone's browser opens a manual in a tab of its own; a computer's still shows it over the page.
+3. **Adjustable Library columns**: drag the line between the Library's columns (Systems | Games | the game's details) to make one wider, or focus it and use the arrow keys; double-click it, or press Enter, for the usual width. **Hide systems** in the Games heading gives the games the Systems column's room, and **Tools › Settings › Library columns** has the same switch and **Reset columns**. Remembered per browser, like the theme. Phones still show one column at a time. (The old, unfinished drag code in the Library, which nothing could reach, is gone.)
 
 ### Bugs fixed
 
