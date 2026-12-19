@@ -6,6 +6,8 @@ Each version's big changes, then the bugs found and fixed since the version befo
 
 (Renamed to the version, with its date, when it's released.)
 
+## 2.6.0 (19 December 2026)
+
 With the phone app 1.501033.
 
 ### Big changes
