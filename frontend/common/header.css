@@ -527,8 +527,8 @@ html:root[data-palette="bridge-1960s"] .console-group-name { color: var(--br-gol
    --------------------------------------------------------------------------- */
 html:root[data-palette="vaporwave"] {
     --vw-pink: #ff71ce; --vw-purple: #b967ff; --vw-cyan: #01cdfe; --vw-mint: #05ffa1; --vw-yellow: #fffb96;
-    --bg-primary: #1a0933; --bg-secondary: rgba(24, 8, 48, 0.8); --bg-tertiary: rgba(255, 255, 255, 0.07);
-    --bg-hover: rgba(255, 113, 206, 0.16); --bg-modal: #1f0b3d;
+    --bg-primary: #1a0933; --bg-secondary: rgba(24, 8, 48, 0.86); --bg-tertiary: rgba(46, 18, 84, 0.85);
+    --bg-hover: rgba(80, 28, 112, 0.9); --bg-modal: #1f0b3d;
     --text-primary: #f7ecff; --text-secondary: #c8b2e8;
     --accent-pink: #ff71ce; --accent-orange: #fffb96; --accent-blue: #01cdfe; --border-color: rgba(185, 103, 255, 0.35); --success: #05ffa1;
     --panel-scrim: rgba(26, 9, 51, 0.88);
