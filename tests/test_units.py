@@ -381,3 +381,12 @@ def test_a_logo_tile_is_drawn_in_the_colours_asked_for(tmp_path):
     sneaky = logo_tiles.tile(logo, "nes", {"fg": '#fff"/><script>alert(1)</script>'}, "plain").decode()
     assert "<script" not in sneaky and 'flood-color="#f2f2f7"' in sneaky
     assert logo_tiles.tile(tmp_path / "missing.svg", "x", {}, "plain") is None
+
+
+def test_the_vaporwave_logo_tile_sets_a_sun_over_a_grid_in_the_themes_colours(tmp_path):
+    from backend import logo_tiles
+    logo = tmp_path / "nes.svg"
+    logo.write_text('<svg viewBox="0 0 600 226" xmlns="http://www.w3.org/2000/svg"><g fill="#fff"><path d="M0 0h10v10z"/></g></svg>')
+    svg = logo_tiles.tile(logo, "nes", {"fg": "#f7ecff", "a1": "#ff71ce", "a3": "#01cdfe"}, "vaporwave").decode()
+    assert 'stop-color="#ff71ce"' in svg and 'stroke="#01cdfe"' in svg and 'flood-color="#f7ecff"' in svg
+    assert 'mask="url(#rm-stripes)"' in svg and '<path d="M0 0h10v10z"/>' in svg

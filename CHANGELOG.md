@@ -6,6 +6,10 @@ Each version's big changes, then the bugs found and fixed since the version befo
 
 (Renamed to the version, with its date, when it's released.)
 
+### Big changes
+
+1. **Vaporwave theme**: neon pink and purple. A sunset sky behind see-through panels, a striped sun sinking into a cyan grid, a pink-to-cyan neon rule under the header and the column headings, and the chosen system and game ringed in glowing pink with a cyan edge. Popups and menus stay solid, and the panels are dark enough that text reads as well as on the other dark themes. **Logos in the theme's colours** draws each system's logo over a little sunset and grid of its own. Pick it in **🎨 Theme** (or the phone app's settings).
+
 ## 2.6.0 (19 December 2026)
 
 With the phone app 1.501033.
