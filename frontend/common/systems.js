@@ -79,7 +79,7 @@
             const css = getComputedStyle(document.documentElement);
             const v = (name) => css.getPropertyValue(name).trim();
             const palette = document.documentElement.dataset.palette || '';
-            const style = palette.startsWith('panels') ? 'panels' : palette === 'bridge-1960s' ? 'bridge' : 'plain';
+            const style = palette.startsWith('panels') ? 'panels' : palette === 'bridge-1960s' ? 'bridge' : palette === 'vaporwave' ? 'vaporwave' : 'plain';
             const colours = { bg: v('--bg-modal') || v('--bg-secondary'), bg2: v('--bg-primary'), fg: v('--text-primary'),
                 a1: v('--accent-pink'), a2: v('--accent-orange'), a3: v('--accent-blue'), a4: v('--success') };
             return `?${new URLSearchParams({ logos: '1', style, ...colours })}`;
