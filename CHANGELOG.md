@@ -2,9 +2,9 @@
 
 Each version's big changes, then the bugs found and fixed since the version before. A release's page on GitHub shows its section of this file (`.github/workflows/release.yml`), so a version is tagged only once its section is here.
 
-## Unreleased
+## 2.7.0 (20 December 2026)
 
-(Renamed to the version, with its date, when it's released.)
+With the phone app 1.501033. (The 2.6.0 release page carried the older app, 1.418213, so 2.6.0's phone app changes reach phones with this one.)
 
 ### Big changes
 
