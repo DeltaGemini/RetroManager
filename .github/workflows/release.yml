@@ -76,7 +76,7 @@ jobs:
           echo "::add-mask::$KEYSTORE_PASS"
           printf '%s' "$KEYSTORE_B64" | base64 -d > android/release.keystore
           printf 'KEYSTORE=release.keystore\nKEY_ALIAS=%s\nKEYSTORE_PASS=%s\n' "$KEY_ALIAS" "$KEYSTORE_PASS" > android/signing.env
-          export ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           bash android/build.sh
           rm -f android/release.keystore android/signing.env
           # It must be the key the phones already trust, or no phone could update to it

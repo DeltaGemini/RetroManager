@@ -2,19 +2,16 @@
 
 Each version's big changes, then the bugs found and fixed since the version before. A release's page on GitHub shows its section of this file (`.github/workflows/release.yml`), so a version is tagged only once its section is here.
 
-## Unreleased
+## 2.8.0 (22 December 2026)
 
 ### Big changes
 
 1. **EmulationStation libraries show their pictures and videos.** Batocera, RetroPie and EmuDeck keep a system's media beside its games (`<system>/images`, `<system>/videos`) and name it `./images/...` in `gamelist.xml`. Those now show in the library, whether or not a game has a gamelist entry, without moving anything into the media folder. This media is shown but never moved or deleted by the cleanup tools.
 2. **Saves are found however RetroArch sorts them.** Saves and states sorted by game folder (`saves/Game One/`), by emulator and then game folder (`saves/Snes9x/Game One/`), or nested deeper are found. A new setting, Settings > Saves, says where RetroManager puts the ones it makes: a folder for each system, each emulator (RetroArch's own default), each game folder, both, or none; the same goes for saves kept beside the games. Save states have a setting of their own, for a RetroArch that sorts them differently; they follow saves unless you change it. Tools > Set up can also read it for you from your `retroarch.cfg`: it says in plain words what it read and which folders to mount, and **Use these settings** sets Settings > Saves to match. Choose the file on your device, paste it, or have it found by itself: set `RETROARCH_DIR` in `.env` to RetroArch's config folder (optional and read-only; see `docs/setup.md`), or put a copy in the library's `retroarch` folder. If you keep your own `docker-compose.yml`, add the `/retroarch` line from this one for that.
-
 3. **A new first-run setup in five steps.** It opens with "How do you play your games?": RetroArch, or just a folder. For RetroArch, upload your `retroarch.cfg` (or pick it from the mounted folder, or paste it) and the save settings below fill in from it, ready to change; skip it to set them by hand. Next come your games (a look inside the folders RetroManager can see, which systems have gamelists), optional ScreenScraper and RetroAchievements sign-ins, and an optional **Support multiple users** switch (off unless turned on) to make people, each with their own save folders, and to turn on login. It ends with an overview of what was set. Back is on the left and Next on the right.
+4. **The phone app is built for each release.** The release builds and signs the app itself, and the image carries it, so the app on the release page and the one RetroManager offers phones always match. An app that hasn't changed since the last release keeps its version, so phones aren't offered an update for nothing.
 
 ### Bugs fixed
-
-- Releasing no longer needs the phone app built by hand: tagging a version builds and signs it in GitHub Actions with the owner's key (kept as environment secrets, see `docs/phone.md`), puts it in the image and attaches it to the release; an unchanged app is reused.
-- The repository now carries the current signed phone app (1.501033) in `frontend/app/`, so the image and the release serve it, instead of the old 1.418213. It is signed with the same key, so phones update over it.
 
 - Saves lying loose in `saves/`, and saves beside the games that RetroArch sorts into folders there (`roms/snes/Snes9x/`), weren't found.
 - A person's save in an emulator's or game's folder was listed, but playing in the browser or on the phone started without it and made a second one.
