@@ -29,14 +29,16 @@ GAMES = [(system, rom) for system, roms in ROMS.items() for rom in roms]
 SWITCHES = list(itertools.product((False, True), repeat=3))   # beside the games, by game folder, by core
 
 
-def cfg_text(beside, by_content, by_core):
+def cfg_text(beside, by_content, by_core, states=None):
+    """states: (by game folder, by core) for save states, if not as saves are."""
+    states_by_content, states_by_core = states or (by_content, by_core)
     def on(value):
         return '"true"' if value else '"false"'
     return "\n".join([
         'savefile_directory = "~/.config/retroarch/saves"', 'savestate_directory = "~/.config/retroarch/states"',
         f"savefiles_in_content_dir = {on(beside)}", f"savestates_in_content_dir = {on(beside)}",
-        f"sort_savefiles_by_content_enable = {on(by_content)}", f"sort_savestates_by_content_enable = {on(by_content)}",
-        f"sort_savefiles_enable = {on(by_core)}", f"sort_savestates_enable = {on(by_core)}", 'video_driver = "gl"', ""])
+        f"sort_savefiles_by_content_enable = {on(by_content)}", f"sort_savestates_by_content_enable = {on(states_by_content)}",
+        f"sort_savefiles_enable = {on(by_core)}", f"sort_savestates_enable = {on(states_by_core)}", 'video_driver = "gl"', ""])
 
 
 def retroarch_folder(base, rom_file, core, beside, by_content, by_core):
@@ -64,7 +66,7 @@ def library(client, root):
         (discs / f"Two Discs (USA) (Disc {n}).chd").write_bytes(b"disc %d" % n)
     (discs / "Two Discs (USA).m3u").write_text("Two Discs (USA) (Disc 1).chd\nTwo Discs (USA) (Disc 2).chd\n")
     yield root
-    client.put("/api/settings", json={"values": {"save_location": "folders", "save_sorting": "system"}})
+    client.put("/api/settings", json={"values": {"save_location": "folders", "save_sorting": "system", "state_sorting": "same"}})
     for base in ("saves", "savestates"):
         shutil.rmtree(root / base)
         shutil.copytree(kept / base, root / base)
@@ -146,6 +148,35 @@ def test_new_saves_and_states_go_where_retroarch_looks(client, library, switches
         if not any(switches):   # one folder for everything: the next game may share this one's file name
             shutil.rmtree(library / "saves")
             (library / "saves").mkdir()
+
+
+MIXED = [(saves, states) for saves in itertools.product((False, True), repeat=2) for states in itertools.product((False, True), repeat=2) if saves != states]
+
+
+@pytest.mark.parametrize("beside", [False, True], ids=["folders", "beside"])
+@pytest.mark.parametrize("saves, states", MIXED)
+def test_saves_and_states_sorted_differently_each_go_where_retroarch_looks(client, library, beside, saves, states):
+    use(client, cfg_text(beside, *saves, states=states))
+    person = "" if beside else "family"
+    for system, rom in [("snes", "Loose Quest (USA).sfc"), ("snes", "Folder Game/Folder Game (USA).sfc")]:
+        rom_file = library / "roms" / system / rom
+        where = {"system": system, "rom": rom, "profile": person or "shared"}
+        save = retroarch_folder(library / "saves" / person, rom_file, "Snes9x", beside, *saves) / f"{rom_file.stem}.srm"
+        state = retroarch_folder(library / "savestates" / person, rom_file, "Snes9x", beside, *states) / f"{rom_file.stem}.state3"
+        assert client.put("/api/play/save", query_string=where, data=b"in-game").get_json()["success"]
+        assert client.put("/api/play/phone-state", query_string={**where, "name": state.name}, data=b"#!s9xsnp state").get_json()["success"]
+        assert save.read_bytes() == b"in-game" and state.read_bytes() == b"#!s9xsnp state"
+        assert {library / r["root"] / r["path"] for r in found(client, system, rom)} == {save, state}
+
+
+def test_an_install_from_before_the_two_were_apart_keeps_states_as_saves(client, library):
+    from backend.core import states_sorted_by
+    assert client.get("/api/setup").get_json()["saves"]["state_sorting"] == "same"
+    for sorting in ("system", "core", "content", "content_core", "none"):
+        client.put("/api/settings", json={"values": {"save_sorting": sorting}})
+        assert states_sorted_by() == sorting
+    client.put("/api/settings", json={"values": {"state_sorting": "core"}})
+    assert states_sorted_by() == "core"
 
 
 def test_a_save_another_core_made_is_carried_on_and_new_ones_join_it(client, library):
@@ -248,6 +279,15 @@ def test_cfg_with_things_missing_or_mixed():
     # Saves beside the games, states not
     location, sorting, notes = read('savefiles_in_content_dir = "true"\nsavestates_in_content_dir = "false"\nsort_savefiles_enable = "true"\n')
     assert (location, sorting) == ("roms", "core") and "Only the saves are beside" in notes
-    # The two sorted differently: as the saves are
-    location, sorting, notes = read('sort_savefiles_enable = "false"\nsort_savefiles_by_content_enable = "true"\nsort_savestates_enable = "true"\n')
-    assert (location, sorting) == ("folders", "content") and "sorted differently" in notes
+    # The two sorted differently: each as it is
+    d = retroarch_cfg.suggest('sort_savefiles_enable = "false"\nsort_savefiles_by_content_enable = "true"\nsort_savestates_enable = "true"\n')
+    assert (d["save_sorting"], d["state_sorting"]) == ("content", "core")
+    assert any("Save states are sorted by emulator" in n and "savestates/Snes9x/" in n for n in d["notes"])
+    # Only saves in one system's folder, states loose
+    d = retroarch_cfg.suggest('savefile_directory = "/saves/snes"\nsort_savefiles_enable = "false"\nsort_savestates_enable = "false"\n')
+    assert (d["save_sorting"], d["state_sorting"]) == ("system", "none")
+    # Said of one only: taken for both
+    d = retroarch_cfg.suggest('sort_savefiles_enable = "true"\n')
+    assert (d["save_sorting"], d["state_sorting"]) == ("core", "core")
+    # Saying nothing leaves states following saves
+    assert retroarch_cfg.suggest('savefile_directory = "default"\n')["state_sorting"] == "same"
