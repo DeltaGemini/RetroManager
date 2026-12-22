@@ -13,6 +13,7 @@ Each version's big changes, then the bugs found and fixed since the version befo
 
 ### Bugs fixed
 
+- Releasing no longer needs the phone app built by hand: tagging a version builds and signs it in GitHub Actions with the owner's key (kept as environment secrets, see `docs/phone.md`), puts it in the image and attaches it to the release; an unchanged app is reused.
 - The repository now carries the current signed phone app (1.501033) in `frontend/app/`, so the image and the release serve it, instead of the old 1.418213. It is signed with the same key, so phones update over it.
 
 - Saves lying loose in `saves/`, and saves beside the games that RetroArch sorts into folders there (`roms/snes/Snes9x/`), weren't found.

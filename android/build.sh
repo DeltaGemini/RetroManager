@@ -21,6 +21,7 @@ VERSION_NAME="1.$VERSION_CODE"
 #     KEYSTORE=release.keystore
 #     KEY_ALIAS=retromanager
 #     KEYSTORE_PASS=...
+# (a release does this in GitHub Actions: .github/workflows/release.yml, docs/phone.md)
 # (and, if wanted, APK_COPIES=<a folder to keep a copy of every build in>)
 # Without that file a key is made here the first time (debug.keystore, with a
 # password anyone can read below): fine for a phone of your own.

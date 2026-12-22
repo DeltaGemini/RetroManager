@@ -71,3 +71,14 @@ The app's questions and messages (a save that differs, a core that didn't start,
 **Updating the app:** `android/build.sh` also puts the build in `frontend/app/`, where the repository keeps the current signed build and where the image serves it from. A build made with your own key replaces it in your checkout; only the maker's signed build is committed. The app asks RetroManager for its number (`/app/version.json`) when it opens and offers a newer one: **Update** fetches it inside the app (with its progress) and Android asks you to confirm installing it over this one; games, saves and settings stay. The first time, Android wants RetroManager allowed to install apps: its settings open, and the update goes on when you come back. **📱 This phone → App version** asks again. Each build's version is the time it was made.
 
 **Limits:** it wants RetroArch from retroarch.com (`com.retroarch.aarch64`; the Play Store builds can't read as much of the phone's storage), which must be able to read the RetroArch folder itself; and a folder on the phone's own storage or SD card. Over plain `http` the phone has to be on the same network as RetroManager, as with a browser.
+
+## Building and releasing the app (for whoever publishes RetroManager)
+
+Tagging a version (`v2.8.0`) does it all: `.github/workflows/release.yml` builds and signs the app with `android/build.sh`, puts it in the image it publishes, and attaches it to the release. Nobody copies files. If nothing in the app (`android/`, its icon) changed since the last release, that release's app is reused, so phones aren't offered an update that changes nothing.
+
+It needs the key the phones already trust, kept as secrets of a GitHub *environment* named `android-release` (Settings > Environments), which should be limited to `v*` tags so no pull request or fork can read it. Add yourself under *Required reviewers* too: a tagged release then waits (the run shows "Waiting for review" in the Actions tab) until you approve it, and nothing can use the key without your say-so. Keep your own backup of the key and its password, since GitHub won't show them again, and use the key for RetroManager only:
+
+- `ANDROID_KEYSTORE_B64`: the keystore file, base64. `ANDROID_KEYSTORE_PASS`: its password. `ANDROID_KEY_ALIAS`: the key's alias.
+- `ANDROID_CERT_SHA256` (a repository *variable*, not a secret; a certificate fingerprint is public): the SHA-256 of the key's certificate. The release stops if the app isn't signed with it, so a wrong key can't ship.
+
+Without them a release that changes the app fails before anything is published; it never ships an app signed with a throwaway key. To run a server from the published image (`ghcr.io/deltagemini/retromanager`) rather than a local checkout, give its compose file `image:` instead of `build:`, and a new app arrives with `docker compose pull && docker compose up -d`.
