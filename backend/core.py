@@ -273,6 +273,13 @@ def saves_sorted_by():
     return settings.get('save_sorting')
 
 
+def states_sorted_by():
+    """The same for save states, which RetroArch has switches of their own for.
+    As saves are, unless it's been said (all there was, before the two were apart)."""
+    sorting = settings.get('state_sorting')
+    return saves_sorted_by() if sorting == 'same' else sorting
+
+
 save_finder = SaveFinder({"saves": SAVES_BASE, "savestates": SAVESTATES_BASE}, SAVE_PROFILES, _rom_system_folders,
                          roms_root=ROMS_BASE, beside_roms=saves_beside_roms)
 scanner.saves_beside_roms = saves_beside_roms

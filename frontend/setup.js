@@ -54,6 +54,7 @@ const look = async () => {
     const chosen = beside || separate ? (location === 'roms' || suggested === 'roms' ? 'roms' : 'folders') : location;
     document.querySelectorAll('input[name="save-location"]').forEach(input => { input.checked = input.value === chosen; });
     $('save-sorting').value = state.saves.sorting;
+    $('state-sorting').value = state.saves.state_sorting;
     const bad = folders.filter(f => !f.exists || (f.written && !f.writable));
     $('folder-problem').hidden = !bad.length;
     if (bad.length) {
@@ -71,6 +72,7 @@ $('cfg-read').addEventListener('click', async () => {
         if (d.found) {
             document.querySelectorAll('input[name="save-location"]').forEach(input => { input.checked = input.value === d.save_location; });
             $('save-sorting').value = d.save_sorting;
+            $('state-sorting').value = d.state_sorting;
         }
         notes.replaceChildren(...d.notes.map(n => el('li', { textContent: n })), ...(d.found ? [el('li', { textContent: 'The choices above are set to match. Press Next to keep them.' })] : []));
     } catch (e) {
@@ -82,12 +84,14 @@ $('folders-next').addEventListener('click', async () => {
     const picked = (document.querySelector('input[name="save-location"]:checked') || {}).value;
     $('folders-message').textContent = '';
     const sorting = $('save-sorting').value;
-    if (picked && state && (picked !== state.saves.location || sorting !== state.saves.sorting)) {
+    const stateSorting = $('state-sorting').value;
+    if (picked && state && (picked !== state.saves.location || sorting !== state.saves.sorting || stateSorting !== state.saves.state_sorting)) {
         try {
-            const d = await (await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values: { save_location: picked, save_sorting: sorting } }) })).json();
+            const d = await (await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values: { save_location: picked, save_sorting: sorting, state_sorting: stateSorting } }) })).json();
             if (!d.success) throw new Error(d.error || 'it wasn’t saved');
             state.saves.location = picked;
             state.saves.sorting = sorting;
+            state.saves.state_sorting = stateSorting;
         } catch (e) {
             $('folders-message').textContent = `Couldn't save where saves are kept: ${e.message}`;
             return;

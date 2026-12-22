@@ -91,7 +91,7 @@ def _count(files, most=500):
 
 
 def _saves():
-    """{location: 'folders' | 'roms', beside_roms, in_folders, sorting: 'system' | 'core' | 'content' | 'content_core' | 'none'}: where saves are
+    """{location: 'folders' | 'roms', beside_roms, in_folders, sorting: 'system' | 'core' | 'content' | 'content_core' | 'none', state_sorting: one of those or 'same'}: where saves are
     kept (Settings > Saves), and how many save files are found each way
     (counting stops at 500), to suggest which way RetroArch keeps them here."""
     def in_folders():
@@ -107,7 +107,8 @@ def _saves():
         separate = _count(in_folders())
     except OSError:
         separate = 0
-    return {'location': settings.get('save_location') or 'folders', 'beside_roms': beside, 'in_folders': separate, 'sorting': settings.get('save_sorting') or 'system'}
+    return {'location': settings.get('save_location') or 'folders', 'beside_roms': beside, 'in_folders': separate, 'sorting': settings.get('save_sorting') or 'system',
+            'state_sorting': settings.get('state_sorting') or 'same'}
 
 
 @app.route("/api/setup", methods=["GET"])
@@ -137,13 +138,13 @@ def setup_done():
 @app.route("/api/setup/retroarch-cfg", methods=["POST"])
 def setup_retroarch_cfg():
     """Body: {text: the contents of a retroarch.cfg, apply?: true}. What the file says about
-    where saves are kept, as {found, save_location, save_sorting, notes}; with apply, the two
+    where saves are kept, as {found, save_location, save_sorting, state_sorting, notes}; with apply, the three
     Settings > Saves values are set to it (admins only)."""
     body = _request_json()
     result = retroarch_cfg.suggest(str(body.get("text") or "")[:1_000_000])
     if body.get("apply") and result["found"]:
         if not is_admin():
             return jsonify(success=False, error="Only an admin can do that."), 403
-        settings.update({"save_location": result["save_location"], "save_sorting": result["save_sorting"]})
+        settings.update({key: result[key] for key in ("save_location", "save_sorting", "state_sorting")})
         apply_settings()
     return jsonify(success=True, **result)

@@ -30,6 +30,7 @@ from backend.core import (
     ROMS_BASE,
     saves_beside_roms,
     saves_sorted_by,
+    states_sorted_by,
     _rom_exists,
     _system_path_or_none,
     app,
@@ -236,11 +237,10 @@ def _folders_in(folder):
         return []
 
 
-def _sorted_folder(base, system_name, rom_path, core=None):
+def _sorted_folder(base, sorting, system_name, rom_path, core=None):
     """The folder inside `base` (saves/, a person's, or the game's own) that RetroArch's sorting
-    gives a game: by the name of the folder the game is in (the system's, for a game loose in
+    (saves_sorted_by, states_sorted_by) gives a game: by the name of the folder the game is in (the system's, for a game loose in
     it), by core, or both, in that order. `core`: the core's folder, where it's known."""
-    sorting = saves_sorted_by()
     if sorting in ('content', 'content_core'):
         base = base / (Path(strip_dot_slash(rom_path)).parent.name or system_name)
     if sorting in ('core', 'content_core'):
@@ -253,20 +253,20 @@ def _sorted_folder(base, system_name, rom_path, core=None):
     return base / system_name if sorting == 'system' and not saves_beside_roms() else base
 
 
-def _folder_for(root, system_name, rom_path, profile, core=None):
+def _folder_for(root, sorting, system_name, rom_path, profile, core=None):
     if saves_beside_roms():
-        return _sorted_folder(_game_folder(system_name, rom_path), system_name, rom_path, core)
+        return _sorted_folder(_game_folder(system_name, rom_path), sorting, system_name, rom_path, core)
     profile = _whose(profile)
-    return _sorted_folder(Path(root) if profile == SHARED else Path(root) / profile, system_name, rom_path, core)
+    return _sorted_folder(Path(root) if profile == SHARED else Path(root) / profile, sorting, system_name, rom_path, core)
 
 
 def _saves_folder(system_name, rom_path, profile):
-    return _folder_for(SAVES_BASE, system_name, rom_path, profile)
+    return _folder_for(SAVES_BASE, saves_sorted_by(), system_name, rom_path, profile)
 
 
 def _states_folder(system_name, rom_path, profile, made_by=None):
     """`made_by`: the core that made the state, if it says (pi_states.identify): only that one loads it."""
-    return _folder_for(SAVESTATES_BASE, system_name, rom_path, profile, _MADE_BY_FOLDERS.get(made_by))
+    return _folder_for(SAVESTATES_BASE, states_sorted_by(), system_name, rom_path, profile, _MADE_BY_FOLDERS.get(made_by))
 
 
 def _kept_as(path, states=False):
@@ -556,7 +556,7 @@ def put_pi_state():
     profile = _whose(profile)
     existing = [s for s in _retroarch_states(system_name, rom_path) if s['profile'] == profile]
     beside = existing
-    if saves_sorted_by() in ('core', 'content_core') and made_by in _MADE_BY_FOLDERS:
+    if states_sorted_by() in ('core', 'content_core') and made_by in _MADE_BY_FOLDERS:
         # (sorted by core, another core's folder is one RetroArch wouldn't look in with this one)
         beside = [s for s in existing if normalize_system_name(s['folder']) == normalize_system_name(_MADE_BY_FOLDERS[made_by])]
     folder = (save_finder.resolve_path(beside[0]['root'], beside[0]['path']).parent if beside
