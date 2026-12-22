@@ -302,7 +302,7 @@ class SystemScanner:
         """Get all games for a system, including ROMs without a gamelist entry."""
         system_path = self.roms_base / system_name
         gamelist_path = system_path / 'gamelist.xml'
-        index = self.media_index(system_name)
+        index = self.media_index(system_name, beside_roms=True)
         parts = self.disc_parts(system_path) if system_path.is_dir() else {}
 
         games = []
@@ -351,9 +351,12 @@ class SystemScanner:
                 game.mix_generated = bool(game.mix) and self.generated_mix(system_name, game.path)
         return games
 
-    def media_index(self, system_name: str) -> MediaIndex:
-        """List a system's media folders once, for matching many games."""
-        return MediaIndex(self.media_base, self._resolve_media_system(system_name))
+    def media_index(self, system_name: str, beside_roms: bool = False) -> MediaIndex:
+        """List a system's media folders once, for matching many games. With
+        beside_roms, also the pictures and videos kept in the system's own ROM
+        folder (EmulationStation's layout): for showing games, never for changing media."""
+        return MediaIndex(self.media_base, self._resolve_media_system(system_name),
+                          self.roms_base / system_name if beside_roms else None, system_name)
     
     def _parse_game_element(self, game_elem, system_name: str, index: MediaIndex = None) -> Game:
         """Parse a <game> element from XML"""
@@ -361,6 +364,8 @@ class SystemScanner:
         if path_elem is None or not path_elem.text:
             return None
         
+        rom_system = system_name
+
         def get_text(tag):
             elem = game_elem.find(tag)
             return elem.text if elem is not None and elem.text else None
@@ -392,7 +397,14 @@ class SystemScanner:
             
             # Normalize path separators
             normalized = media_path.replace('\\', '/')
-            
+
+            # EmulationStation's own layout: "./images/Game-image.png", next to the games
+            # (served from <system>/images, see serve_media)
+            if normalized.startswith('./') and '../' not in normalized:
+                rest = [p for p in normalized.split('/')[1:] if p and p != 'media']
+                if len(rest) >= 2:
+                    return f"{rom_system}/{rest[-2]}/{rest[-1]}", rom_system
+
             # Try to match pattern: ...media/SYSTEM/TYPE/FILENAME
             parts = normalized.split('/')
             if len(parts) >= 3:
