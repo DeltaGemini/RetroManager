@@ -91,7 +91,7 @@ def _count(files, most=500):
 
 
 def _saves():
-    """{location: 'folders' | 'roms', beside_roms, in_folders, sorting: 'system' | 'content'}: where saves are
+    """{location: 'folders' | 'roms', beside_roms, in_folders, sorting: 'system' | 'core' | 'content' | 'content_core' | 'none'}: where saves are
     kept (Settings > Saves), and how many save files are found each way
     (counting stops at 500), to suggest which way RetroArch keeps them here."""
     def in_folders():

@@ -209,3 +209,13 @@ def test_the_library_columns_can_be_dragged_hidden_and_reset(page, phone):
     expect(phone.locator(".sidebar")).to_be_visible()
     expect(phone.get_by_role("separator")).to_have_count(0)
     expect(phone.get_by_role("button", name="Hide systems")).to_have_count(0)
+
+
+def test_setup_reads_where_saves_go_from_a_retroarch_cfg(page):
+    page.goto("/setup")
+    expect(page.locator("#library-summary")).to_contain_text("RetroManager can see")
+    page.locator("#cfg-box summary").click()
+    page.locator("#cfg-text").fill('savefiles_in_content_dir = "false"\nsort_savefiles_enable = "true"\nsavefile_directory = ":\\saves"\n')
+    page.locator("#cfg-read").click()
+    expect(page.locator("#cfg-notes")).to_contain_text("sorted by emulator")
+    expect(page.locator("#save-sorting")).to_have_value("core")
