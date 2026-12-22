@@ -109,14 +109,17 @@ def test_the_library_opens_a_game_from_its_address(page, server):
 
 
 def test_the_first_run_page_walks_through_its_steps(page):
+    page.route("**/api/setup/done", lambda route: route.fulfill(json={"success": True}))   # (the demo isn't marked done)
     page.goto("/setup")
-    expect(page.get_by_role("heading", name="Your library")).to_be_visible()
+    expect(page.get_by_role("heading", name="Let's set up your environment")).to_be_visible()
     page.get_by_role("button", name="Next").click()
-    expect(page.get_by_role("heading", name=re.compile("ScreenScraper"))).to_be_visible()
-    page.get_by_role("button", name="Skip for now").click()
-    expect(page.get_by_role("heading", name=re.compile("Who can change things"))).to_be_visible()
-    page.get_by_role("button", name="Not now").click()
-    expect(page.get_by_role("heading", name="That's it")).to_be_visible()
+    expect(page.get_by_role("heading", name="Where are your games?")).to_be_visible()
+    page.get_by_role("button", name="Next").click()
+    expect(page.get_by_role("heading", name=re.compile("Game services"))).to_be_visible()
+    page.get_by_role("button", name="Skip").click()
+    expect(page.get_by_role("heading", name=re.compile("Who plays"))).to_be_visible()
+    page.get_by_role("button", name="Skip").click()
+    expect(page.get_by_role("heading", name="That's it. Here's your setup")).to_be_visible()
 
 
 def test_a_reload_comes_back_to_the_open_system_and_game(page, phone):
