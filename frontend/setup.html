@@ -95,6 +95,16 @@
             <label class="choice"><input type="radio" name="save-location" value="roms">
                 <span><b>Beside the games</b>, in the ROM folders: RetroPie's way, and RetroArch's "write saves to the content directory". Saves are then shared by everyone.</span></label>
         </div>
+        <label class="choice" id="sorting-choice"><input type="checkbox" id="save-sorting">
+            <span><b>My saves are sorted into a folder for each game folder.</b> Turn this on if your RetroArch has "sort saves by content directory". Example: a game in <code>roms/snes/Game One/</code> keeps its save in <code>saves/Game One/</code>, not <code>saves/snes/</code>. Leave it off if your saves are in <code>saves/snes/</code>.
+            Saves already sorted by emulator (<code>saves/Snes9x/</code>) or by game folder are found either way; this only says where new ones are put.</span></label>
+        <details id="cfg-box">
+            <summary>Not sure? Let RetroManager read it from your <code>retroarch.cfg</code></summary>
+            <p class="quiet">Paste the contents of your <code>retroarch.cfg</code> (on a Pi or Linux machine, usually <code>~/.config/retroarch/retroarch.cfg</code>; RetroPie: <code>/opt/retropie/configs/all/retroarch.cfg</code>). Nothing is kept, only the lines about saves are read.</p>
+            <textarea id="cfg-text" rows="5" aria-label="retroarch.cfg"></textarea>
+            <div class="buttons"><button id="cfg-read">Read it</button></div>
+            <ul id="cfg-notes"></ul>
+        </details>
         <div id="folders-message" role="alert"></div>
         <div class="buttons"><button class="main" id="folders-next">Next</button><button id="look-again">Look again</button></div>
     </section>

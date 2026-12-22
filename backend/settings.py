@@ -52,9 +52,13 @@ SCHEMA = [
         {"key": "rom_check_nightly", "env": "ROM_CHECK_NIGHTLY", "label": "Run the ROM check every night",
          "default": "on", "choices": [["on", "On (only new and changed files are looked at)"], ["off", "Off"]]},
     ]),
-    ("Saves", "Where RetroArch keeps saves and save states. Usually in folders of their own (the saves and savestates folders), which is what RetroArch does on its own and what lets each person have their own. RetroPie, and RetroArch's \"write saves to the content directory\", keep them beside the games instead; then everyone shares them.", [
-        {"key": "save_location", "env": "SAVE_LOCATION", "label": "Saves and save states are kept",
-         "default": "folders", "choices": [["folders", "In the saves and savestates folders"], ["roms", "Beside the games, in the ROM folders (shared by everyone)"]]},
+    ("Saves", "Match this to how your RetroArch is set up (Tools > Set up has a box that reads it from your retroarch.cfg). Finding saves works for every layout below without any setting; these only say where RetroManager puts a save it makes itself, such as one from the browser or a phone.", [
+        {"key": "save_location", "env": "SAVE_LOCATION", "label": "If your RetroArch keeps saves in…",
+         "default": "folders", "choices": [["folders", "Folders of their own (the usual): saves/ and savestates/. Each person can have their own."],
+                                            ["roms", "Beside the games (RetroPie, or RetroArch's \"write saves to the content directory\"): roms/snes/Game.srm. Everyone shares them."]]},
+        {"key": "save_sorting", "env": "SAVE_SORTING", "label": "If those folders are sorted by game folder, turn this on",
+         "default": "system", "choices": [["system", "Off: saves/snes/Game.srm"],
+                                           ["content", "On (RetroArch's \"sort by content directory\"): a game in roms/snes/Game One/ keeps its save in saves/Game One/Game.srm. A game loose in roms/snes/ still goes in saves/snes/."]]},
     ]),
     ("Appearance", "Each system's picture on the Console, Library and Bookcase pages. RetroManager draws a tile of its own for every system. The pictures in frontend/imgs/, where they're installed, are from Lilbud's Switch theme for EmulationStation (CC BY-NC-SA: credit, no commercial use, changes shared alike) and show the consoles' own logos. Anyone can choose the other for their own browser or phone in the Console's settings.", [
         {"key": "system_pictures", "env": "SYSTEM_PICTURES", "label": "System pictures",

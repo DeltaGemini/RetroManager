@@ -1,6 +1,7 @@
 """The routes, against the throwaway library in conftest.py."""
 
 import io
+from pathlib import Path
 import zipfile
 
 
@@ -435,3 +436,44 @@ def test_the_pages_files_are_kept_by_the_browser_until_they_change_and_sent_gzip
     plain = client.get("/common/app.css")                       # no ?v=: checked each time, and not zipped if not asked
     assert plain.headers["Cache-Control"] == "no-cache" and "Content-Encoding" not in plain.headers and plain.data == b"body { color: red }"
     assert client.get("/common/app.css", headers={"If-None-Match": plain.headers["ETag"]}).status_code == 304
+
+
+def test_saves_sorted_by_game_folder_or_core_are_found_and_made_there(client, root):
+    game = {"system": "snes", "rom": "Game Two/Game Two (USA).sfc"}
+    made = []
+    try:
+        for rel in ("saves/Game Two/Game Two (USA).srm", "saves/Snes9x/Game Two/Game Two (USA).srm"):
+            path = root / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"x")
+            made.append(path)
+        found = client.get("/api/systems/snes/saves", query_string={"rom": game["rom"]}).get_json()["saves"]
+        assert {s["path"] for s in found if s["kind"] == "save"} >= {"Game Two/Game Two (USA).srm", "Snes9x/Game Two/Game Two (USA).srm"}
+
+        # New saves follow the setting
+        assert client.put("/api/settings", json={"values": {"save_sorting": "content"}}).get_json()["success"]
+        from backend.routes.play import _saves_folder
+        assert _saves_folder("snes", "./Game Two/Game Two (USA).sfc", "shared") == Path(root / "saves/Game Two")
+        assert _saves_folder("snes", "Loose.sfc", "shared").name == "snes"
+    finally:
+        client.put("/api/settings", json={"values": {"save_sorting": "system"}})
+        for path in made:
+            path.unlink()
+        for folder in ("saves/Snes9x/Game Two", "saves/Snes9x", "saves/Game Two"):
+            try:
+                (root / folder).rmdir()
+            except OSError:
+                pass
+
+
+def test_retroarch_cfg_is_read_into_plain_choices(client):
+    def read(text):
+        return client.post("/api/setup/retroarch-cfg", json={"text": text}).get_json()
+    beside = read('savefiles_in_content_dir = "true"\nsavestates_in_content_dir = "true"\n')
+    assert (beside["save_location"], beside["save_sorting"]) == ("roms", "system")
+    sorted_ = read('savefiles_in_content_dir = "false"\nsort_savefiles_by_content_enable = "true"\nsavefile_directory = "/mnt/saves"\n')
+    assert (sorted_["save_location"], sorted_["save_sorting"]) == ("folders", "content")
+    assert any("SAVES_PATH" in n for n in sorted_["notes"])
+    assert read("not a config")["found"] is False
+    # Reading changes nothing unless asked
+    assert client.get("/api/setup").get_json()["saves"]["location"] == "folders"
