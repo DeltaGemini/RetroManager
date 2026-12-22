@@ -53,6 +53,8 @@ SAVES_BASE = os.environ.get("SAVES_PATH", "/saves")
 SAVESTATES_BASE = os.environ.get("SAVESTATES_PATH", "/savestates")
 # BIOS files, for systems that need one to play in the browser (optional mount)
 BIOS_BASE = Path(os.environ.get("BIOS_PATH", "/bios"))
+# RetroArch's config folder, to read its retroarch.cfg at set-up (optional mount, only read)
+RETROARCH_BASE = Path(os.environ.get("RETROARCH_PATH", "/retroarch"))
 # Per-person folders inside them
 INBOX_BASE = os.environ.get("INBOX_PATH", "/inbox")
 

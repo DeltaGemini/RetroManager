@@ -17,7 +17,7 @@ for folder in ("roms/snes", "roms/gba", "roms/psx", "media", "data", "saves/gues
 os.environ.update(
     ROMS_PATH=str(ROOT / "roms"), MEDIA_PATH=str(ROOT / "media"), DATA_PATH=str(ROOT / "data"),
     SAVES_PATH=str(ROOT / "saves"), SAVESTATES_PATH=str(ROOT / "savestates"), SAVE_BACKUP_PATH=str(ROOT / "save-backups"),
-    INBOX_PATH=str(ROOT / "inbox"), BIOS_PATH=str(ROOT / "bios"), THUMB_DIR=str(ROOT / "data" / "thumbs"),
+    INBOX_PATH=str(ROOT / "inbox"), BIOS_PATH=str(ROOT / "bios"), RETROARCH_PATH=str(ROOT / "retroarch"), THUMB_DIR=str(ROOT / "data" / "thumbs"),
     SAVE_PROFILES="family,guest", LOG_LEVEL="WARNING", RETROMANAGER_NO_BACKGROUND="1",
 )
 # No accounts or keys: nothing can reach a scraping source by accident

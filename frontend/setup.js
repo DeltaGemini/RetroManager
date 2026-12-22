@@ -63,22 +63,74 @@ const look = async () => {
     }
 };
 $('look-again').addEventListener('click', look);
-// Read the choices off a pasted retroarch.cfg
-$('cfg-read').addEventListener('click', async () => {
-    const notes = $('cfg-notes');
+// Reading the choices off a retroarch.cfg: one found in RetroArch's folder (if it's mounted), one
+// chosen on this device, or pasted. What it says is shown; "Use these settings" then sets them.
+let reading = null;   // what's shown: the request that read it
+const askCfg = async (body) => {
+    const d = await (await fetch('/api/setup/retroarch-cfg', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
+    if (!d.success) throw new Error(d.error || 'it could not be read');
+    return d;
+};
+const readCfg = async (body, source) => {
+    reading = body;
+    $('cfg-result').hidden = false;
+    $('cfg-use').hidden = true;
+    $('cfg-used').textContent = '';
+    $('cfg-source').textContent = source;
+    $('cfg-notes').replaceChildren();
     try {
-        const d = await (await fetch('/api/setup/retroarch-cfg', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: $('cfg-text').value }) })).json();
-        if (!d.success) throw new Error(d.error || 'it could not be read');
-        if (d.found) {
-            document.querySelectorAll('input[name="save-location"]').forEach(input => { input.checked = input.value === d.save_location; });
-            $('save-sorting').value = d.save_sorting;
-            $('state-sorting').value = d.state_sorting;
-        }
-        notes.replaceChildren(...d.notes.map(n => el('li', { textContent: n })), ...(d.found ? [el('li', { textContent: 'The choices above are set to match. Press Next to keep them.' })] : []));
+        const d = await askCfg(body);
+        if (reading !== body) return;   // another was chosen meanwhile
+        $('cfg-notes').replaceChildren(...d.notes.map(n => el('li', { textContent: n })));
+        $('cfg-use').hidden = !d.found;
     } catch (e) {
-        notes.replaceChildren(el('li', { textContent: `Couldn't read it: ${e.message}` }));
+        if (reading === body) $('cfg-notes').replaceChildren(el('li', { textContent: `Couldn't read it: ${e.message}` }));
     }
+};
+// Only the lines about saves leave this device: the file can hold passwords (RetroAchievements')
+const aboutSaves = (text) => text.split(/\r?\n/).filter(line => /savefile|savestate|system_directory/.test(line)).join('\n');
+$('cfg-read').addEventListener('click', () => readCfg({ text: aboutSaves($('cfg-text').value) }, 'What you pasted says:'));
+$('cfg-upload').addEventListener('change', async () => {
+    const file = $('cfg-upload').files[0];
+    if (!file) return;
+    if (file.size > 5e6) {   // (a real one is well under 1 MB)
+        reading = null;
+        $('cfg-result').hidden = false;
+        $('cfg-use').hidden = true;
+        $('cfg-used').textContent = '';
+        $('cfg-source').textContent = `${file.name}:`;
+        $('cfg-notes').replaceChildren(el('li', { textContent: "That's too big to be a retroarch.cfg." }));
+        return;
+    }
+    readCfg({ text: aboutSaves(await file.text()) }, `${file.name} says:`);
 });
+const readFound = () => readCfg({ file: $('cfg-files').value }, `${$('cfg-files').value} says:`);
+$('cfg-files').addEventListener('change', readFound);
+$('cfg-use').addEventListener('click', async () => {
+    $('cfg-use').disabled = true;
+    try {
+        const d = await askCfg({ ...reading, apply: true });
+        document.querySelectorAll('input[name="save-location"]').forEach(input => { input.checked = input.value === d.save_location; });
+        $('save-sorting').value = d.save_sorting;
+        $('state-sorting').value = d.state_sorting;
+        Object.assign(state.saves, { location: d.save_location, sorting: d.save_sorting, state_sorting: d.state_sorting });
+        $('cfg-used').textContent = 'Done. The choices above are set to match.';
+    } catch (e) {
+        $('cfg-used').textContent = `Couldn't set them: ${e.message}`;
+    }
+    $('cfg-use').disabled = false;
+});
+const findCfg = async () => {
+    try {
+        const d = await (await fetch('/api/setup/retroarch-cfg')).json();
+        if (!d.success) return;
+        $('cfg-found').hidden = !d.files.length;
+        $('cfg-none').hidden = !!d.files.length;
+        $('cfg-none').textContent = 'To have it found here by itself, set RETROARCH_DIR in the .env file beside docker-compose.yml to the folder it is in (docs/setup.md), or put a copy in the retroarch folder of your library.';
+        $('cfg-files').replaceChildren(...d.files.map(f => el('option', { value: f, textContent: f })));
+        if (d.files.length) { $('cfg-box').open = true; readFound(); }
+    } catch (e) { /* choosing or pasting one is still there */ }
+};
 // On to ScreenScraper, with where saves are kept said first if it isn't as it was
 $('folders-next').addEventListener('click', async () => {
     const picked = (document.querySelector('input[name="save-location"]:checked') || {}).value;
@@ -169,4 +221,4 @@ $('save-keys').addEventListener('click', async () => {
 $('finish').addEventListener('click', () => { window.location.replace('/'); });
 
 show('folders');
-look();
+look().then(findCfg);
