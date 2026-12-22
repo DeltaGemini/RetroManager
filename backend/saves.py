@@ -12,15 +12,24 @@ Or, where RetroArch keeps them beside the games (RetroPie's way, and its
 "write saves to the content directory"): roms/<system>/<rom>.srm and
 roms/<system>/<rom>.state3, the "roms" root, which is everyone's (people's
 own saves need the folders above).
+
+RetroArch can also sort either place into folders: by the folder the game is
+in ("sort by content directory"), by emulator ("sort by core", which is on
+unless turned off), or both, in that order: saves/<game folder>/<core>/<rom>.srm.
+With neither, saves lie loose in saves/. All of these are looked in. A folder
+of another system's emulator, or of a game of the same name on another system,
+isn't this game's.
 """
 
 import os
 import re
+import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Optional
 
 from backend.media_index import title_key
+from backend.systems import core_folder_plays, same_system
 
 # In-game (battery / memory card) save extensions -> label
 SAVE_EXTENSIONS = {
@@ -57,6 +66,12 @@ def _never_written(path: Path, size: int) -> bool:
         return not path.read_bytes().strip(b'\x00').strip(b'\xff')
     except OSError:
         return False
+
+
+def same_name(text: str) -> str:
+    """A file name as it's compared: whatever its capitals, and however its
+    accents are written (a Mac writes the letter and its accent apart)."""
+    return unicodedata.normalize('NFC', text).lower()
 
 
 def is_save_file(name: str) -> bool:
@@ -112,54 +127,92 @@ class SaveFinder:
     # is two folders down, so this leaves room for odd layouts.
     MAX_DEPTH = 4
 
-    def _search_dirs(self, root: Path, owner: Path, system: str, is_person: bool):
+    def _search_dirs(self, owner: Path, system: str, game_folder: str, is_person: bool):
         """Folders under one owner (a person, or the shared root) that can hold this system's saves:
-        its own folder, and every folder below that isn't another system's: emulator-named ones
-        (mGBA/, "sort by core"), a game's own folder ("sort by content directory"), and those
-        inside each other, down to MAX_DEPTH."""
+        its own folder, the owner's folder itself (saves that aren't sorted), and every folder below
+        that isn't another system's: emulator-named ones (mGBA/, "sort by core"), a game's own folder
+        ("sort by content directory"), and those inside each other, down to MAX_DEPTH."""
         systems = self.system_folders()
-        dirs = [owner / system]
-        found = []
+        own, found = [], []
 
-        def walk(folder: Path, depth: int):
+        def walk(folder: Path, depth: int, into: list):
             try:
                 children = sorted(c for c in folder.iterdir() if c.is_dir())
             except OSError:
                 return
             for child in children:
                 name = child.name
-                if name.startswith('.') or (depth == 1 and name == system):
+                if name.startswith('.') or name == 'Browser':
                     continue
-                if depth == 1 and not is_person and (name in self.profiles or name == 'users'):
-                    continue
-                if depth == 1 and name in systems:  # another system's folder
-                    continue
-                found.append(child)
+                goes_to = into
+                if depth == 1:
+                    if not is_person and (name in self.profiles or name == 'users'):
+                        continue
+                    if name.lower() == system.lower():
+                        goes_to = own
+                    elif same_name(name) != same_name(game_folder) and self._another_system(name, system, systems):
+                        continue
+                goes_to.append(child)
                 if depth < self.MAX_DEPTH:
-                    walk(child, depth + 1)
+                    walk(child, depth + 1, goes_to)
 
-        walk(owner, 1)
-        # (what's inside this system's own folder counts too: saves/gba/<game folder>/)
-        own = owner / system
-        if own.is_dir():
-            def walk_own(folder: Path, depth: int):
-                try:
-                    children = sorted(c for c in folder.iterdir() if c.is_dir() and not c.name.startswith('.') and c.name != 'Browser')
-                except OSError:
-                    return
-                for child in children:
-                    dirs.append(child)
-                    if depth < self.MAX_DEPTH - 1:
-                        walk_own(child, depth + 1)
-            walk_own(own, 1)
-        dirs.extend(found)
-        if is_person:
-            dirs.append(owner)  # loose files in the person's folder
-        return dirs
+        walk(owner, 1, found)
+        return own + found + [owner]
+
+    @staticmethod
+    def _another_system(folder: str, system: str, systems) -> bool:
+        """Whether a folder is named after a system of the library that isn't this one,
+        however it's written ("SNES", "Super Nintendo")."""
+        if folder not in systems and core_folder_plays(folder, system):
+            return False   # ("MAME" is an emulator's name too)
+        return not same_system(folder, system) and any(same_system(folder, s) for s in systems)
+
+    def _beside_dirs(self, system: str, rom_path: str):
+        """The folder a game is in, and those RetroArch's sorting makes inside it for the saves:
+        <the folder's own name>/, <core>/, or a <core>/ in the first."""
+        home = self.roms_root / system / Path(rom_path).parent
+
+        def cores(folder):
+            try:
+                return sorted(c for c in folder.iterdir() if c.is_dir() and core_folder_plays(c.name, system))
+            except OSError:
+                return []
+        again = home / home.name
+        return [home, *cores(home), again, *cores(again)]
+
+    def may_hold(self, folders, system: str, rom_path: str) -> bool:
+        """Whether a save in these folders (the ones between saves/ and the file) can be this
+        game's, going by what they're named: not in one of an emulator for other systems, nor in one
+        that has a game of the same name in it on another system (sorted by game folder)."""
+        rom = Path(rom_path.replace('\\', '/'))
+        near = {same_name(rom.parent.name), same_name(system)}
+        if folders and same_name(folders[0]) == same_name(system):
+            return True
+        for folder in folders:
+            if same_name(folder) in near or same_system(folder, system):
+                continue
+            plays = core_folder_plays(folder, system)
+            if plays is False or (plays is None and self._has_game_elsewhere(folder, system, rom.stem)):
+                return False
+        return True
+
+    def _has_game_elsewhere(self, folder: str, system: str, stem: str) -> bool:
+        if not self.roms_root:
+            return False
+        for other in self.system_folders():
+            if other == system:
+                continue
+            try:
+                if any(same_name(f.stem) == same_name(stem) and not is_save_file(f.name) for f in (self.roms_root / other / folder).iterdir()):
+                    return True
+            except OSError:
+                continue
+        return False
 
     def find(self, system: str, rom_path: str) -> List[dict]:
-        rom_stem = Path(rom_path.replace('\\', '/')).stem
-        stem_lower, stem_key = rom_stem.lower(), title_key(rom_stem)
+        rom_path = rom_path.replace('\\', '/')
+        rom_stem, game_folder = Path(rom_path).stem, Path(rom_path).parent.name
+        stem_lower, stem_key = same_name(rom_stem), title_key(rom_stem)
         results = {}
 
         for root_name, root in self.roots.items():
@@ -170,20 +223,25 @@ class SaveFinder:
                 owners += [(p, root / p, True) for p in self.profiles if (root / p).is_dir()]
             for owner_name, owner_dir, is_person in owners:
                 # (beside the games: the folder the game itself is in)
-                folders = ([root / system / Path(rom_path.replace('\\', '/')).parent] if root_name == 'roms'
-                           else self._search_dirs(root, owner_dir, system, is_person))
+                folders = (self._beside_dirs(system, rom_path) if root_name == 'roms'
+                           else self._search_dirs(owner_dir, system, game_folder, is_person))
                 for folder in folders:
                     try:
                         files = [f for f in folder.iterdir() if f.is_file()]
                     except OSError:
                         continue
+                    fits = None   # (whether this folder can be the game's: only worked out if a name matches)
                     for f in files:
                         info = _parse(f.name)
                         if not info:
                             continue
                         base = info['base']
-                        if base.lower() != stem_lower and (not stem_key or title_key(base) != stem_key):
+                        if same_name(base) != stem_lower and (not stem_key or title_key(base) != stem_key):
                             continue
+                        if fits is None:
+                            fits = root_name == 'roms' or self.may_hold(folder.relative_to(owner_dir).parts, system, rom_path)
+                        if not fits:
+                            break
                         rel = f.relative_to(root).as_posix()
                         # A state's .png screenshot attaches to the state itself
                         key = (root_name, rel[:-4] if info['is_screenshot'] else rel)
@@ -204,7 +262,7 @@ class SaveFinder:
                             'conflict': info['conflict'],
                             'size': stat.st_size,
                             'modified': datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),
-                            'exact_name': base.lower() == stem_lower,
+                            'exact_name': same_name(base) == stem_lower,
                             'empty': info['kind'] == 'save' and _never_written(f, stat.st_size),
                         })
 
@@ -233,6 +291,7 @@ class SaveFinder:
         """Every save and state file (screenshots attached), with who it belongs to
         and which system folder it's in (None for emulator-named or loose files)."""
         systems = self.system_folders()
+        spelling = {s.lower(): s for s in systems}   # ("SNES" in saves/ is "snes" in roms/)
         records = {}
         for root_name, root in self.roots.items():
             if not root.is_dir():
@@ -260,7 +319,8 @@ class SaveFinder:
                 stat = f.stat()
                 entry.update({
                     'root': root_name, 'profile': profile, 'path': rel, 'file': f.name,
-                    'folder': folder, 'system': folder if folder in systems else None,
+                    'folder': folder, 'system': folder if folder in systems else spelling.get(folder.lower()),
+                    'folders': inner[:-1],
                     'base': info['base'], 'kind': info['kind'], 'label': info['label'],
                     'slot': info['slot'], 'conflict': info['conflict'], 'size': stat.st_size,
                     'mtime': stat.st_mtime,

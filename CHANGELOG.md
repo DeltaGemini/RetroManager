@@ -7,7 +7,17 @@ Each version's big changes, then the bugs found and fixed since the version befo
 ### Big changes
 
 1. **EmulationStation libraries show their pictures and videos.** Batocera, RetroPie and EmuDeck keep a system's media beside its games (`<system>/images`, `<system>/videos`) and name it `./images/...` in `gamelist.xml`. Those now show in the library, whether or not a game has a gamelist entry, without moving anything into the media folder. This media is shown but never moved or deleted by the cleanup tools.
-2. **Saves are found however RetroArch sorts them.** Saves and states sorted by game folder (`saves/Game One/`), by emulator and then game folder (`saves/Snes9x/Game One/`), or nested deeper are found. A new setting, Settings > Saves, says where RetroManager puts the ones it makes: turn on "my saves are sorted into a folder for each game folder" if yours are. Tools > Set up can also read it for you: paste your `retroarch.cfg` and it sets Settings > Saves and says in plain words which folders to mount.
+2. **Saves are found however RetroArch sorts them.** Saves and states sorted by game folder (`saves/Game One/`), by emulator and then game folder (`saves/Snes9x/Game One/`), or nested deeper are found. A new setting, Settings > Saves, says where RetroManager puts the ones it makes: a folder for each system, each emulator (RetroArch's own default), each game folder, both, or none; the same goes for saves kept beside the games. Tools > Set up can also read it for you: paste your `retroarch.cfg` and it sets Settings > Saves and says in plain words which folders to mount.
+
+### Bugs fixed
+
+- Saves lying loose in `saves/`, and saves beside the games that RetroArch sorts into folders there (`roms/snes/Snes9x/`), weren't found.
+- A person's save in an emulator's or game's folder was listed, but playing in the browser or on the phone started without it and made a second one.
+- With saves sorted by emulator, a game could be given the save of a game of the same name on another system, and write over it.
+- Folder names with other capitals (`saves/SNES/`), and names with accents written the way a Mac does, weren't matched.
+- Thinning and renumbering save states counted the browser's own states, and different emulators' states, as one set.
+- The Console: leaving a game just as it opened could leave its address behind, so a reload opened the game again.
+- A pasted `retroarch.cfg` is read as RetroArch reads it: comments after a value, `1` for on, the first of two lines for one setting. `~` and `:` in folders are explained.
 
 ## 2.7.0 (20 December 2026)
 

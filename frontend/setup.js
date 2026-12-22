@@ -53,8 +53,7 @@ const look = async () => {
         : 'No saves yet. Choose the way your RetroArch is set up (if you’re not sure, the first: it’s what RetroArch does unless told otherwise).';
     const chosen = beside || separate ? (location === 'roms' || suggested === 'roms' ? 'roms' : 'folders') : location;
     document.querySelectorAll('input[name="save-location"]').forEach(input => { input.checked = input.value === chosen; });
-    $('save-sorting').checked = state.saves.sorting === 'content';
-    syncSorting();
+    $('save-sorting').value = state.saves.sorting;
     const bad = folders.filter(f => !f.exists || (f.written && !f.writable));
     $('folder-problem').hidden = !bad.length;
     if (bad.length) {
@@ -63,12 +62,6 @@ const look = async () => {
     }
 };
 $('look-again').addEventListener('click', look);
-// Sorting by game folder only means something for saves in folders of their own
-const syncSorting = () => {
-    const picked = (document.querySelector('input[name="save-location"]:checked') || {}).value;
-    $('sorting-choice').hidden = picked === 'roms';
-};
-document.querySelectorAll('input[name="save-location"]').forEach(input => input.addEventListener('change', syncSorting));
 // Read the choices off a pasted retroarch.cfg
 $('cfg-read').addEventListener('click', async () => {
     const notes = $('cfg-notes');
@@ -77,8 +70,7 @@ $('cfg-read').addEventListener('click', async () => {
         if (!d.success) throw new Error(d.error || 'it could not be read');
         if (d.found) {
             document.querySelectorAll('input[name="save-location"]').forEach(input => { input.checked = input.value === d.save_location; });
-            $('save-sorting').checked = d.save_sorting === 'content';
-            syncSorting();
+            $('save-sorting').value = d.save_sorting;
         }
         notes.replaceChildren(...d.notes.map(n => el('li', { textContent: n })), ...(d.found ? [el('li', { textContent: 'The choices above are set to match. Press Next to keep them.' })] : []));
     } catch (e) {
@@ -89,7 +81,7 @@ $('cfg-read').addEventListener('click', async () => {
 $('folders-next').addEventListener('click', async () => {
     const picked = (document.querySelector('input[name="save-location"]:checked') || {}).value;
     $('folders-message').textContent = '';
-    const sorting = $('save-sorting').checked ? 'content' : 'system';
+    const sorting = $('save-sorting').value;
     if (picked && state && (picked !== state.saves.location || sorting !== state.saves.sorting)) {
         try {
             const d = await (await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values: { save_location: picked, save_sorting: sorting } }) })).json();

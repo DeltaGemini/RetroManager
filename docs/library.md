@@ -212,8 +212,10 @@ Which other games are in a game's series, which of them you have, and a list of 
 
 **Where saves are kept.** RetroManager looks for saves and save states where RetroArch puts them. **Tools › Settings › Saves** says which of two ways that is (the first-run page suggests one from the files it finds):
 
-- **In folders of their own**, `saves/` and `savestates/` (sorted by system, by core or not at all): what RetroArch does unless told otherwise, and Batocera, EmuDeck and the like. This is the only way each person can have their own saves (see [PROFILES.md](profiles.md)).
+- **In folders of their own**, `saves/` and `savestates/`: what RetroArch does unless told otherwise, and Batocera, EmuDeck and the like. This is the only way each person can have their own saves (see [PROFILES.md](profiles.md)).
 - **Beside the games**, in the ROM folders (`roms/snes/Game.srm`, `roms/snes/Game.state1`): RetroPie's way, and RetroArch's "write saves to the content directory". Saves are then everyone's: browser play, the phone app and the Saves tool all use the shared set whoever is signed in, profiles keep their own favourites and play status only, and Library health doesn't offer to move saves out of the ROM folders. The browser's own save states (which RetroArch can't load) still go in `savestates/<system>/Browser/`.
+
+Either way, RetroArch can sort them into folders: by emulator (`saves/Snes9x/`, its "sort by core", on unless turned off), by the folder the game is in (`saves/Game One/`), both (`saves/Game One/Snes9x/`), or not at all. Saves already there are found in any of these; **…and sorts them into**, in the same settings, says where a new one goes. Sorted by emulator, it goes in the folder that has the system's other saves, or the likeliest emulator's if there are none. Two things to know: saves and save states share the one setting, and with no sorting, two games with the same file name on different systems share one save, as they do in RetroArch.
 
 **🧰 Tools › Saves**:
 

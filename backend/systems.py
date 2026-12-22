@@ -273,6 +273,11 @@ def normalize_system_name(name: str) -> str:
     return "".join(ch for ch in (name or "").lower() if ch.isalnum())
 
 
+def is_known_system(name: str) -> bool:
+    """Whether a folder name is a system's ("snes", "Super Nintendo")."""
+    return normalize_system_name(name) in _PRIMARY
+
+
 def _lookup(system_name: Optional[str]) -> Tuple[Optional[int], Optional[int]]:
     return _LOOKUP.get(normalize_system_name(system_name), (None, None))
 
@@ -347,6 +352,56 @@ _RETROARCH_CORE_NAMES = {
     "puae": "PUAE", "dosbox_pure": "DOSBox-pure", "dosbox_core": "DOSBox-core", "scummvm": "ScummVM", "px68k": "PX68k", "quasi88": "QUASI88",
     "np2kai": "Neko Project II Kai", "mame2003_plus": "MAME 2003-Plus", "mame2010": "MAME 2010", "mame": "MAME",
 }
+# Cores a computer's RetroArch has and the phone app doesn't offer (or that play
+# more than it offers them for) -> the systems they play. Only for telling whose
+# saves a folder named after a core can hold.
+_MORE_CORE_SYSTEMS = {
+    "VBA-M": ("gb", "gbc", "gba"), "TGB Dual": ("gb", "gbc"), "Gearboy": ("gb", "gbc"), "Meteor": ("gba",), "bsnes": ("snes", "gb", "gbc"),
+    "bsnes-hd beta": ("snes",), "bsnes-mercury": ("snes",), "Beetle bsnes": ("snes",), "Beetle Supafaust": ("snes",), "Mesen-S": ("snes", "gb", "gbc"),
+    "Snes9x 2002": ("snes",), "Snes9x 2005": ("snes",), "Snes9x 2005 Plus": ("snes",), "QuickNES": ("nes",), "Beetle GBA": ("gba",),
+    "Mupen64Plus": ("n64",), "BlastEm": ("megadrive",), "Genesis Plus GX Wide": ("megadrive", "mastersystem", "gamegear", "segacd", "sg1000"),
+    "PicoDrive": ("sg1000",), "SMS Plus GX": ("sg1000",), "Kronos": ("saturn",), "DuckStation": ("psx",), "PCSX ReARMed": ("psx",),
+    "LRPS2": ("ps2",), "PCSX2": ("ps2",), "SkyEmu": ("gb", "gbc", "gba", "nds"), "Virtual Jaguar": ("atarijaguarcd",), "Opera": ("3do",),
+}
+_ARCADE = ("arcade", "naomi", "cps1", "cps2", "cps3", "neogeo", "neogeocd", "daphne")
+_PC_ENGINE = ("pcengine", "pcenginecd", "supergrafx")
+
+
+def _core_folder_systems() -> dict:
+    """The folder RetroArch's "sort by core" makes for a core (normalized) -> the systems (first aliases) it plays."""
+    table = {}
+    named = [(_RETROARCH_CORE_NAMES.get(core), (system,)) for system, cores in _RETROARCH_CORES.items() for core in cores]
+    for name, systems in named + list(_MORE_CORE_SYSTEMS.items()):
+        if name:
+            table.setdefault(normalize_system_name(name), set()).update(systems)
+    for plays in table.values():
+        for family in (_ARCADE, _PC_ENGINE):   # which of these folders a game is in is the collector's choice
+            if plays & set(family):
+                plays.update(family)
+    return table
+
+
+_CORE_FOLDERS = _core_folder_systems()
+
+
+def core_folder_plays(folder: str, system_name: Optional[str]) -> Optional[bool]:
+    """Whether a saves folder named after a RetroArch core ("Snes9x") can hold
+    this system's saves. None if it isn't a core's name, or the system isn't known."""
+    plays = _CORE_FOLDERS.get(normalize_system_name(folder))
+    primary = _PRIMARY.get(normalize_system_name(system_name))
+    return None if plays is None or primary is None else primary in plays
+
+
+def retroarch_core_folder(system_name: Optional[str]) -> Optional[str]:
+    """What RetroArch's "sort by core" calls the folder of the likeliest core for a system, if known."""
+    return next((_RETROARCH_CORE_NAMES[c] for c in retroarch_cores(system_name) if c in _RETROARCH_CORE_NAMES), None)
+
+
+def same_system(one: Optional[str], other: Optional[str]) -> bool:
+    """Whether two folder names mean the same system ("SNES", "snes" and "Super Nintendo")."""
+    one, other = normalize_system_name(one), normalize_system_name(other)
+    return bool(one) and _PRIMARY.get(one, one) == _PRIMARY.get(other, other)
+
 
 # Android emulators of their own that the phone app can start a game in, where
 # RetroArch has no core for a system or a poor one. How each is started:

@@ -12,6 +12,7 @@ import re
 from backend.name_style import style_name
 from backend.media_index import strip_dot_slash
 from backend.media_index import title_key
+from backend.saves import same_name
 import threading
 import zipfile
 from backend.core import (
@@ -85,6 +86,11 @@ def _match_save_records(records):
             r['game'] = next((lookups[r['system']][k] for k in keys if k in lookups[r['system']]), None)
         else:
             hits = {id(t[k]): t[k] for t in lookups.values() for k in keys if k in t}
+            if len(hits) > 1:   # one name on several systems: the folders it's in may say which
+                hits = {i: g for i, g in hits.items() if save_finder.may_hold(r['folders'], g['system'], g['rom_path'])}
+                near = {same_name(f) for f in r['folders']}
+                named = {i: g for i, g in hits.items() if same_name(Path(g['rom_path']).parent.name) in near}
+                hits = named or hits
             r['game'] = next(iter(hits.values())) if len(hits) == 1 else None
     return records
 
@@ -160,9 +166,9 @@ def _thinning(keep):
     nor are the browser's own states or Syncthing's conflict copies."""
     groups = {}
     for record in save_finder.scan_all():
-        if record['kind'] not in ('state', 'auto') or record['conflict'] or record['folder'] == 'Browser':
+        if record['kind'] not in ('state', 'auto') or record['conflict'] or 'Browser' in record['folders']:
             continue
-        groups.setdefault((record['root'], record['profile'], record['folder'], record['base']), []).append(record)
+        groups.setdefault((record['root'], record['profile'], record['folders'], record['base']), []).append(record)
     out, files, size = [], 0, 0
     for (root, profile, folder, base), records in groups.items():
         records.sort(key=lambda r: r['mtime'], reverse=True)
@@ -171,7 +177,7 @@ def _thinning(keep):
             continue
         files += len(move)
         size += sum(r['size'] for r in move)
-        out.append({'root': root, 'profile': profile, 'folder': folder, 'game': base, 'total': len(records),
+        out.append({'root': root, 'profile': profile, 'folder': '/'.join(folder), 'game': base, 'total': len(records),
                     'move': [{k: r[k] for k in ('root', 'path', 'screenshot', 'size', 'modified', 'label')} for r in move]})
     out.sort(key=lambda g: -len(g['move']))
     return {'groups': out, 'files': files, 'bytes': size}
@@ -192,9 +198,9 @@ def _renumbering():
     it). Auto states keep their name. [(record, new name)]."""
     groups = {}
     for record in save_finder.scan_all():
-        if record['kind'] != 'state' or record['conflict'] or record['folder'] == 'Browser':
+        if record['kind'] != 'state' or record['conflict'] or 'Browser' in record['folders']:
             continue
-        groups.setdefault((record['root'], record['profile'], record['folder'], record['base']), []).append(record)
+        groups.setdefault((record['root'], record['profile'], record['folders'], record['base']), []).append(record)
     renames = []
     for records in groups.values():
         records.sort(key=lambda r: (r['mtime'], r['slot'] or 0))
@@ -290,7 +296,7 @@ def thin_save_states():
     renumbered = 0
     if (request.get_json(silent=True) or {}).get("renumber"):
         thinned = {(g['root'], g['profile'], g['folder'], g['game']) for g in plan['groups']}
-        renumbered, trouble = _renumber([(r, n) for r, n in _renumbering() if (r['root'], r['profile'], r['folder'], r['base']) in thinned])
+        renumbered, trouble = _renumber([(r, n) for r, n in _renumbering() if (r['root'], r['profile'], '/'.join(r['folders']), r['base']) in thinned])
         problems += trouble
     if problems:
         logger.warning(f"Thinning save states: {len(problems)} problems, e.g. {problems[0]}")

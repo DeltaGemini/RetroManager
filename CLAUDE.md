@@ -19,7 +19,7 @@ Browser tests need unpkg/jsdelivr, which cloud sessions can't reach. Build the p
     (cd $build && npm i --no-save $(cat $repo/tools/frontend-build-packages.txt))
     cp -r backend frontend tests tools ruff.toml $copy/ && node $build/build_frontend.js $copy/frontend
     cd $copy && RM_BROWSER=$(ls /opt/pw-browsers/chromium-*/chrome-linux64/chrome) python -m pytest tests/e2e -q
-test_a_game_opened_on_the_first_screen_goes_back_there is timing-flaky: re-run it once before debugging.
+Save folder layouts: tests/test_retroarch_layouts.py checks every RetroArch sorting option; add a case there when changing saves.py.
 
 ## Releases
 - CHANGELOG.md: add to "## Unreleased"; at release rename it "## X.Y.Z (date)". No version elsewhere.

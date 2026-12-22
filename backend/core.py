@@ -266,10 +266,11 @@ def saves_beside_roms():
     return settings.get('save_location') == 'roms'
 
 
-def saves_sorted_by_game_folder():
-    """Whether RetroArch sorts saves into a folder per game folder ("sort by
-    content directory") in the saves and savestates folders (Settings > Saves)."""
-    return settings.get('save_sorting') == 'content'
+def saves_sorted_by():
+    """How RetroArch sorts saves into folders (Settings > Saves): "system" (one per
+    system), "none" (loose), "content" (one per game folder), "core" (one per
+    emulator), or "content_core" (both, a game folder's inside it)."""
+    return settings.get('save_sorting')
 
 
 save_finder = SaveFinder({"saves": SAVES_BASE, "savestates": SAVESTATES_BASE}, SAVE_PROFILES, _rom_system_folders,

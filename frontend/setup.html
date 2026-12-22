@@ -60,6 +60,9 @@
         button.main { border-color: var(--accent-pink); background: var(--accent-pink); color: #fff; font-weight: 600; }
         button:disabled { opacity: 0.55; cursor: default; }
         #message, #folders-message, #login-message { min-height: 1.4em; font-size: 14px; color: var(--bad); }
+        #save-sorting, #cfg-text { box-sizing: border-box; width: 100%; padding: 8px 10px; font-size: 14px; background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: 6px; }
+        #cfg-text { font-family: monospace; margin: 8px 0; }
+        #cfg-notes { padding-left: 20px; }
         .choices { display: flex; flex-direction: column; gap: 10px; }
         .choice { flex-direction: row; align-items: flex-start; gap: 10px; font-size: 14px; color: var(--text-primary); padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 8px; cursor: pointer; }
         .choice input { margin-top: 4px; }
@@ -95,9 +98,15 @@
             <label class="choice"><input type="radio" name="save-location" value="roms">
                 <span><b>Beside the games</b>, in the ROM folders: RetroPie's way, and RetroArch's "write saves to the content directory". Saves are then shared by everyone.</span></label>
         </div>
-        <label class="choice" id="sorting-choice"><input type="checkbox" id="save-sorting">
-            <span><b>My saves are sorted into a folder for each game folder.</b> Turn this on if your RetroArch has "sort saves by content directory". Example: a game in <code>roms/snes/Game One/</code> keeps its save in <code>saves/Game One/</code>, not <code>saves/snes/</code>. Leave it off if your saves are in <code>saves/snes/</code>.
-            Saves already sorted by emulator (<code>saves/Snes9x/</code>) or by game folder are found either way; this only says where new ones are put.</span></label>
+        <label id="sorting-choice">Sorted into
+            <select id="save-sorting">
+                <option value="system">A folder for each system: saves/snes/</option>
+                <option value="core">A folder for each emulator: saves/Snes9x/</option>
+                <option value="content">A folder for each game folder: saves/Game One/</option>
+                <option value="content_core">Both: saves/Game One/Snes9x/</option>
+                <option value="none">No folders, all together: saves/</option>
+            </select>
+            <span class="quiet">Saves you already have are found whichever you choose; this only says where new ones are put. RetroArch sorts by emulator ("sort by core") unless you turned that off.</span></label>
         <details id="cfg-box">
             <summary>Not sure? Let RetroManager read it from your <code>retroarch.cfg</code></summary>
             <p class="quiet">Paste the contents of your <code>retroarch.cfg</code> (on a Pi or Linux machine, usually <code>~/.config/retroarch/retroarch.cfg</code>; RetroPie: <code>/opt/retropie/configs/all/retroarch.cfg</code>). Nothing is kept, only the lines about saves are read.</p>
