@@ -30,8 +30,11 @@ Both mounts must be writable: the app writes `gamelist.xml`, backups, uploads an
 | `INBOX_DIR` | `RETRO_DIR/inbox` | New games waiting to be added |
 | `RETROMANAGER_DIR` | `RETRO_DIR/retromanager` | RetroManager's own files and settings |
 | `SAVE_BACKUPS_DIR` | `RETRO_DIR/save-backups` | Save backups |
+| `RETROARCH_DIR` | `RETRO_DIR/retroarch` | RetroArch's config folder, or a copy of its `retroarch.cfg` (optional, only read) |
 
 With every one of them set, `RETRO_DIR` isn't needed (set it to anything). `PORT` changes the port from 5000. After changing `.env`, run `docker compose up -d` again.
+
+**Matching RetroArch's save folders.** **Tools › Set up** can set Settings › Saves from your `retroarch.cfg`. Choose the file on the device you're on, paste it, or have it found: set `RETROARCH_DIR` to RetroArch's config folder (`~/.config/retroarch` on Linux, with your home folder written out; `/opt/retropie/configs` on RetroPie), or put a copy of the file in `RETRO_DIR/retroarch`. It says what it read, and changes nothing until you press **Use these settings**. The folder is mounted read-only, only the lines about saves are used, and with login on only an admin can do this.
 
 The saves mounts are optional. They're writable so [sync conflicts](library.md#saves-tool) can be resolved (add `:ro` to only view saves), and `save-backups` holds zipped backups and the versions set aside when resolving conflicts:
 
@@ -55,6 +58,7 @@ All settings are environment variables in `docker-compose.yml`:
 | `MEDIA_PATH` | `/media` | Media root inside the container |
 | `SAVES_PATH` | `/saves` | In-game saves |
 | `SAVESTATES_PATH` | `/savestates` | Save states |
+| `RETROARCH_PATH` | `/retroarch` | RetroArch's config folder, to find its `retroarch.cfg` (optional) |
 | `SAVE_BACKUP_PATH` | `/save-backups` | Zipped save backups and set-aside conflict versions |
 | `DATA_PATH` | `/data` | RetroManager's own files: library-scrape memory, duplicates moved aside. Keep it outside synced folders (falls back to `roms/.retromanager`) |
 | `INBOX_PATH` | `/inbox` | Folder for new games to add; uploads are staged in its hidden `.uploads/` |

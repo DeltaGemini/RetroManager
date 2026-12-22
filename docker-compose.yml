@@ -13,8 +13,8 @@ services:
       # RETRO_DIR is one folder that holds roms/, media/, saves/... A folder
       # that's somewhere else (another share on a NAS, say) has a setting of
       # its own, which is used instead when it's set: ROMS_DIR, MEDIA_DIR,
-      # SAVES_DIR, SAVESTATES_DIR, BIOS_DIR, INBOX_DIR, RETROMANAGER_DIR and
-      # SAVE_BACKUPS_DIR.
+      # SAVES_DIR, SAVESTATES_DIR, BIOS_DIR, INBOX_DIR, RETROMANAGER_DIR,
+      # SAVE_BACKUPS_DIR and RETROARCH_DIR.
       - ${ROMS_DIR:-${RETRO_DIR:-./RetroGames}/roms}:/roms
       - ${MEDIA_DIR:-${RETRO_DIR:-./RetroGames}/media}:/media
       # Saves are writable so Syncthing conflicts can be resolved (the version not
@@ -23,6 +23,9 @@ services:
       - ${SAVESTATES_DIR:-${RETRO_DIR:-./RetroGames}/savestates}:/savestates
       # BIOS files, for systems that need one to play in the browser or on a phone (optional)
       - ${BIOS_DIR:-${RETRO_DIR:-./RetroGames}/BIOS}:/bios:ro
+      # RetroArch's config folder, or one with a copy of its retroarch.cfg (optional):
+      # Tools > Set up reads from it how RetroArch sorts saves. Only read, never changed.
+      - ${RETROARCH_DIR:-${RETRO_DIR:-./RetroGames}/retroarch}:/retroarch:ro
       # New games: drop files here (in a subfolder named after the system to skip
       # choosing it) and add them from the Add games page. Uploads are staged here too.
       - ${INBOX_DIR:-${RETRO_DIR:-./RetroGames}/inbox}:/inbox
@@ -42,6 +45,7 @@ services:
       # (told to the first-run page, to say where the library is on this machine)
       - LIBRARY_ON_HOST=${RETRO_DIR:-./RetroGames}
       - BIOS_PATH=/bios
+      - RETROARCH_PATH=/retroarch
       # Scaled pictures for the Bookcase and Timeline, kept across updates
       - THUMB_DIR=/data/thumbs
       # People to start with, each with a folder inside saves/ and savestates/.

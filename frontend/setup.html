@@ -60,9 +60,10 @@
         button.main { border-color: var(--accent-pink); background: var(--accent-pink); color: #fff; font-weight: 600; }
         button:disabled { opacity: 0.55; cursor: default; }
         #message, #folders-message, #login-message { min-height: 1.4em; font-size: 14px; color: var(--bad); }
-        #save-sorting, #state-sorting, #cfg-text { box-sizing: border-box; width: 100%; padding: 8px 10px; font-size: 14px; background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: 6px; }
+        #save-sorting, #state-sorting, #cfg-files, #cfg-text { box-sizing: border-box; width: 100%; padding: 8px 10px; font-size: 14px; background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: 6px; }
         #cfg-text { font-family: monospace; margin: 8px 0; }
-        #cfg-notes { padding-left: 20px; }
+        #cfg-box > * { margin-top: 10px; }
+        #cfg-notes { padding-left: 20px; margin: 6px 0 12px; }
         .choices { display: flex; flex-direction: column; gap: 10px; }
         .choice { flex-direction: row; align-items: flex-start; gap: 10px; font-size: 14px; color: var(--text-primary); padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 8px; cursor: pointer; }
         .choice input { margin-top: 4px; }
@@ -118,10 +119,25 @@
             <span class="quiet">Saves and save states you already have are found whichever you choose; this only says where new ones are put. RetroArch sorts both by emulator ("sort by core") unless you turned that off.</span></label>
         <details id="cfg-box">
             <summary>Not sure? Let RetroManager read it from your <code>retroarch.cfg</code></summary>
-            <p class="quiet">Paste the contents of your <code>retroarch.cfg</code> (on a Pi or Linux machine, usually <code>~/.config/retroarch/retroarch.cfg</code>; RetroPie: <code>/opt/retropie/configs/all/retroarch.cfg</code>). Nothing is kept, only the lines about saves are read.</p>
-            <textarea id="cfg-text" rows="5" aria-label="retroarch.cfg"></textarea>
-            <div class="buttons"><button id="cfg-read">Read it</button></div>
-            <ul id="cfg-notes"></ul>
+            <p class="quiet">That's RetroArch's own settings file. Only the lines about where saves go are read, nothing is kept, and nothing changes until you press <b>Use these settings</b>.</p>
+            <div id="cfg-found" hidden>
+                <label>Found in your RetroArch folder
+                    <select id="cfg-files"></select></label>
+            </div>
+            <p class="quiet" id="cfg-none" hidden></p>
+            <label>Choose the file on this device
+                <input type="file" id="cfg-upload" accept=".cfg,.txt,text/plain"></label>
+            <p class="quiet">Where it is: usually <code>~/.config/retroarch/retroarch.cfg</code> on Linux, <code>/opt/retropie/configs/all/retroarch.cfg</code> on RetroPie, beside <code>retroarch.exe</code> on Windows.</p>
+            <details>
+                <summary>Or paste what's in it</summary>
+                <textarea id="cfg-text" rows="5" aria-label="retroarch.cfg"></textarea>
+                <div class="buttons"><button id="cfg-read">Read it</button></div>
+            </details>
+            <div id="cfg-result" class="note" role="status" hidden>
+                <b id="cfg-source"></b>
+                <ul id="cfg-notes"></ul>
+                <div class="buttons"><button class="main" id="cfg-use">Use these settings</button><span id="cfg-used"></span></div>
+            </div>
         </details>
         <div id="folders-message" role="alert"></div>
         <div class="buttons"><button class="main" id="folders-next">Next</button><button id="look-again">Look again</button></div>

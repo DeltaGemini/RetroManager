@@ -42,6 +42,7 @@ def test_login_on(client, root):
 
         # A player reads, and changes only what's theirs
         assert client.get("/api/systems").status_code == 200
+        assert client.get("/api/setup/retroarch-cfg").status_code == 403
         games = {g["path"]: g for g in client.get("/api/systems/gba/games").get_json()["games"]}
         assert games["./Pocket Game.gba"]["play_status"] is None                      # family's backlog isn't guest's
         assert client.put("/api/play-status", json={"system": "gba", "rom_path": "Pocket Game.gba", "status": "playing"}).get_json()["play_status"] == "playing"

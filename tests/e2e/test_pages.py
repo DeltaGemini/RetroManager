@@ -230,12 +230,49 @@ def test_the_library_columns_can_be_dragged_hidden_and_reset(page, phone):
     expect(phone.get_by_role("button", name="Hide systems")).to_have_count(0)
 
 
-def test_setup_reads_where_saves_go_from_a_retroarch_cfg(page):
-    page.goto("/setup")
-    expect(page.locator("#library-summary")).to_contain_text("RetroManager can see")
-    page.locator("#cfg-box summary").click()
-    page.locator("#cfg-text").fill('savefiles_in_content_dir = "false"\nsort_savefiles_enable = "true"\nsort_savestates_enable = "false"\nsavefile_directory = ":\\saves"\n')
-    page.locator("#cfg-read").click()
-    expect(page.locator("#cfg-notes")).to_contain_text("sorted by emulator")
-    expect(page.locator("#save-sorting")).to_have_value("core")
-    expect(page.locator("#state-sorting")).to_have_value("none")
+CFG = 'cheevos_password = "secret"\nsavefiles_in_content_dir = "false"\nsort_savefiles_enable = "true"\nsort_savestates_enable = "false"\n'
+
+
+def test_setup_reads_a_chosen_or_pasted_retroarch_cfg_and_sets_it_when_told(page, server):
+    before = api(server, "/api/setup")["saves"]
+    sent = []
+    page.on("request", lambda r: sent.append(r.post_data or "") if "retroarch-cfg" in r.url else None)
+    try:
+        page.goto("/setup")
+        expect(page.locator("#library-summary")).to_contain_text("RetroManager can see")
+        page.locator("#cfg-box > summary").click()
+        expect(page.locator("#cfg-none")).to_contain_text("RETROARCH_DIR")
+        page.locator("#cfg-upload").set_input_files({"name": "retroarch.cfg", "mimeType": "text/plain", "buffer": CFG.encode()})
+        expect(page.locator("#cfg-notes")).to_contain_text("Saves are sorted by emulator")
+        assert api(server, "/api/setup")["saves"] == before          # only said so far
+        expect(page.locator("#save-sorting")).to_have_value("system")
+        page.locator("#cfg-use").click()
+        expect(page.locator("#cfg-used")).to_contain_text("Done")
+        expect(page.locator("#save-sorting")).to_have_value("core")
+        expect(page.locator("#state-sorting")).to_have_value("none")
+        now = api(server, "/api/setup")["saves"]
+        assert (now["sorting"], now["state_sorting"]) == ("core", "none")
+        # Pasted, and something that isn't one
+        page.get_by_text("Or paste what's in it").click()
+        page.locator("#cfg-text").fill("hello")
+        page.locator("#cfg-read").click()
+        expect(page.locator("#cfg-notes")).to_contain_text("doesn't look like a retroarch.cfg")
+        expect(page.locator("#cfg-use")).to_be_hidden()
+        assert sent and not any("secret" in body for body in sent)   # passwords in it stay on the device
+    finally:
+        api(server, "/api/settings", {"values": {"save_location": "folders", "save_sorting": "system", "state_sorting": "same"}}, "PUT")
+
+
+def test_setup_finds_retroarch_cfg_in_the_mounted_folder(page, demo):
+    folder = demo / "retroarch"
+    folder.mkdir()
+    (folder / "retroarch.cfg").write_text(CFG)
+    try:
+        page.goto("/setup")
+        expect(page.locator("#cfg-source")).to_have_text("retroarch.cfg says:")
+        expect(page.locator("#cfg-notes")).to_contain_text("Saves are sorted by emulator")
+        expect(page.locator("#cfg-use")).to_be_visible()
+        expect(page.locator("#save-sorting")).to_have_value("system")
+    finally:
+        (folder / "retroarch.cfg").unlink()
+        folder.rmdir()

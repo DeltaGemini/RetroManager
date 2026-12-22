@@ -26,6 +26,7 @@ from backend.core import (
     INBOX_BASE,
     logger,
     MEDIA_BASE,
+    RETROARCH_BASE,
     ROMS_BASE,
     SAVE_BACKUP_BASE,
     SAVE_PROFILES,
@@ -135,16 +136,36 @@ def setup_done():
     return jsonify(success=True)
 
 
+@app.route("/api/setup/retroarch-cfg", methods=["GET"])
+def setup_retroarch_files():
+    """{folder: whether RetroArch's config folder is mounted (RETROARCH_PATH), files: the
+    retroarch.cfg files in it, the main one first, as paths inside it}. Admins only."""
+    if not is_admin():
+        return jsonify(success=False, error="Only an admin can do that."), 403
+    there = RETROARCH_BASE.is_dir()
+    return jsonify(success=True, folder=there, files=retroarch_cfg.find_files(RETROARCH_BASE) if there else [])
+
+
 @app.route("/api/setup/retroarch-cfg", methods=["POST"])
 def setup_retroarch_cfg():
-    """Body: {text: the contents of a retroarch.cfg, apply?: true}. What the file says about
-    where saves are kept, as {found, save_location, save_sorting, state_sorting, notes}; with apply, the three
-    Settings > Saves values are set to it (admins only)."""
+    """Body: {text: the contents of a retroarch.cfg, or file: one of those GET lists; apply?: true}.
+    What it says about where saves are kept, as {found, save_location, save_sorting, state_sorting,
+    notes}; with apply, the three Settings > Saves values are set to it. A file of the mounted
+    folder, and apply, are for admins only. The file's own text is never sent back (it can hold
+    passwords)."""
     body = _request_json()
-    result = retroarch_cfg.suggest(str(body.get("text") or "")[:1_000_000])
+    if (body.get("apply") or body.get("file")) and not is_admin():
+        return jsonify(success=False, error="Only an admin can do that."), 403
+    if body.get("file"):
+        chosen = str(body["file"])
+        text = retroarch_cfg.read_file(RETROARCH_BASE, chosen)
+        if text is None:
+            return jsonify(success=False, error="That file isn't there any more, or can't be read."), 404
+        others = [retroarch_cfg.read_file(RETROARCH_BASE, f) or "" for f in retroarch_cfg.find_files(RETROARCH_BASE) if f != chosen]
+    else:
+        text, others = str(body.get("text") or "")[:retroarch_cfg.MAX_BYTES], []
+    result = retroarch_cfg.suggest(text, others)
     if body.get("apply") and result["found"]:
-        if not is_admin():
-            return jsonify(success=False, error="Only an admin can do that."), 403
         settings.update({key: result[key] for key in ("save_location", "save_sorting", "state_sorting")})
         apply_settings()
     return jsonify(success=True, **result)

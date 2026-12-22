@@ -45,7 +45,7 @@ def server(demo):
            if not k.startswith(("SCREENSCRAPER", "IGDB", "RETROACHIEVEMENTS", "STEAMGRIDDB", "THEGAMESDB")) and not k.endswith("_PATH")}
     env.update(ROMS_PATH=str(demo / "roms"), MEDIA_PATH=str(demo / "media"), DATA_PATH=str(demo / "retromanager"),
                SAVES_PATH=str(demo / "saves"), SAVESTATES_PATH=str(demo / "savestates"), SAVE_BACKUP_PATH=str(demo / "save-backups"),
-               INBOX_PATH=str(demo / "inbox"), BIOS_PATH=str(demo / "BIOS"), THUMB_DIR=str(demo / "retromanager" / "thumbs"),
+               INBOX_PATH=str(demo / "inbox"), BIOS_PATH=str(demo / "BIOS"), RETROARCH_PATH=str(demo / "retroarch"), THUMB_DIR=str(demo / "retromanager" / "thumbs"),
                SAVE_PROFILES="", RETROMANAGER_NO_BACKGROUND="1", LOG_LEVEL="WARNING", HASHEOUS="off")
     process = subprocess.Popen([sys.executable, "-c", f"from backend.app import app; app.run(port={PORT})"], cwd=ROOT, env=env,
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

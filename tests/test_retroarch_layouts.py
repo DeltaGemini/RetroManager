@@ -291,3 +291,64 @@ def test_cfg_with_things_missing_or_mixed():
     assert (d["save_sorting"], d["state_sorting"]) == ("core", "core")
     # Saying nothing leaves states following saves
     assert retroarch_cfg.suggest('savefile_directory = "default"\n')["state_sorting"] == "same"
+
+
+# --- Finding it in RetroArch's own folder (the optional RETROARCH_PATH mount) ---
+
+URL = "/api/setup/retroarch-cfg"
+
+
+@pytest.fixture
+def config_folder(library):
+    folder = library / "retroarch"
+    folder.mkdir()
+    yield folder
+    shutil.rmtree(folder)
+
+
+def test_no_retroarch_folder_is_no_trouble(client, library):
+    d = client.get(URL).get_json()
+    assert d["success"] and d["folder"] is False and d["files"] == []
+
+
+def test_the_main_retroarch_cfg_is_found_first_read_and_only_set_when_told(client, config_folder):
+    text = 'cheevos_password = "secret"\n' + cfg_text(False, False, True, states=(False, False))
+    write(config_folder / ".config/retroarch/RetroArch.cfg", text.encode())
+    write(config_folder / "backup/older/copies/retroarch.cfg", cfg_text(True, False, False).encode())
+    write(config_folder / "config/Snes9x/Snes9x.cfg", b'sort_savefiles_enable = "false"')
+    write(config_folder / "empty/retroarch.cfg", b'video_driver = "gl"')
+    files = client.get(URL).get_json()["files"]
+    assert files == [".config/retroarch/RetroArch.cfg", "backup/older/copies/retroarch.cfg"]
+    response = client.post(URL, json={"file": files[0]})
+    d = response.get_json()
+    assert (d["save_location"], d["save_sorting"], d["state_sorting"]) == ("folders", "core", "none")
+    assert b"secret" not in response.data
+    assert client.get("/api/setup").get_json()["saves"]["sorting"] == "system"
+    client.post(URL, json={"file": files[0], "apply": True})
+    now = client.get("/api/setup").get_json()["saves"]
+    assert (now["sorting"], now["state_sorting"]) == ("core", "none")
+
+
+def test_retropies_file_for_each_system_is_taken_into_account(client, config_folder):
+    write(config_folder / "all/retroarch.cfg", cfg_text(False, False, False).encode())
+    write(config_folder / "gba/retroarch.cfg", b'#include "/opt/retropie/configs/all/retroarch.cfg"\n')
+    for system in ("snes", "megadrive"):
+        write(config_folder / system / "retroarch.cfg", f'savefile_directory = "/home/pi/saves/alice/{system}"\nsavestate_directory = "/home/pi/states/alice/{system}"\n'.encode())
+    files = client.get(URL).get_json()["files"]
+    assert files == ["all/retroarch.cfg", "megadrive/retroarch.cfg", "snes/retroarch.cfg"]
+    d = client.post(URL, json={"file": files[0]}).get_json()
+    assert (d["save_sorting"], d["state_sorting"]) == ("system", "system")
+    assert any("a folder for each system" in n for n in d["notes"])
+
+
+def test_only_a_retroarch_cfg_inside_the_folder_is_read(client, config_folder, library):
+    outside = write(library / "retroarch.cfg", cfg_text(True, False, False).encode())
+    write(config_folder / "other.cfg", cfg_text(True, False, False).encode())
+    (config_folder / "linked").mkdir()
+    (config_folder / "linked/retroarch.cfg").symlink_to(outside)
+    try:
+        assert client.get(URL).get_json()["files"] == []
+        for file in ("../retroarch.cfg", str(outside), "linked/retroarch.cfg", "other.cfg", "gone/retroarch.cfg", "linked/../../retroarch.cfg", "a\0/retroarch.cfg"):
+            assert client.post(URL, json={"file": file}).status_code == 404, file
+    finally:
+        outside.unlink()
