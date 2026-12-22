@@ -37,8 +37,8 @@ services:
       - ${RETROMANAGER_DIR:-${RETRO_DIR:-./RetroGames}/retromanager}:/data
       # Zipped save backups and versions set aside when resolving conflicts
       - ${SAVE_BACKUPS_DIR:-${RETRO_DIR:-./RetroGames}/save-backups}:/save-backups
-      # Optional, for the phone app. The image carries the app that was committed when
-      # its version was tagged. To serve a newer build (the folder holds RetroManager.apk
+      # Optional, for the phone app. The image carries the signed app that's in the
+      # repository (frontend/app/). To serve a build of your own (the folder holds RetroManager.apk
       # and version.json, as android/build.sh makes them), mount it here. The folder
       # must exist, or the container won't start.
       #- ${APP_DIR}:/app/frontend/app:ro

@@ -21,7 +21,7 @@ Then open `http://<this machine>:5000` from your own network (don't open the por
 
 **Using the published image** (no build, and it suits a NAS or a compose manager): [`docker-compose.yml`](docker-compose.yml) is the template. Swap `build: .` for the `image:` line in it, copy [`.env.example`](.env.example) to `.env` and set `RETRO_DIR` (or the per-folder settings) to your folders. Images are published for PCs and 64-bit Raspberry Pis when a version is released, and `docker compose pull && docker compose up -d` updates.
 
-**The Android app** is attached to each [release](https://github.com/DeltaGemini/RetroManager/releases), and RetroManager offers it to phones itself (see [The Android app](docs/phone.md)). It is not rebuilt with every image: the image carries the app that was in the repository when the version was tagged. To serve a newer build of your own, put `RetroManager.apk` and `version.json` (what `android/build.sh` makes) in a folder and mount it over the app folder, with the optional line in `docker-compose.yml`.
+**The Android app** is attached to each [release](https://github.com/DeltaGemini/RetroManager/releases), and RetroManager offers it to phones itself (see [The Android app](docs/phone.md)). The repository carries the current signed build in `frontend/app/`, so the image serves it to phones and installs it from there; you can also download it from the release. To serve a build of your own (signed with your own key, so it won't update over this one), put `RetroManager.apk` and `version.json` (what `android/build.sh` makes) in a folder and mount it over the app folder, with the optional line in `docker-compose.yml`.
 
 ## Will it work with my setup?
 
