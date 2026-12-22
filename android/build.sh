@@ -9,7 +9,7 @@ cd "$(dirname "$0")"
 
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
 TOOLS="$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)"
-PLATFORM="$(ls -d "$SDK"/platforms/android-* | sort -V | tail -1)/android.jar"
+PLATFORM="$(ls -d "$SDK"/platforms/android-*/android.jar | sort -V | tail -1)"
 # Each build's number is the minutes since 2026 began, so a later build is a
 # newer version: the app compares it with the one RetroManager has (below)
 VERSION_CODE=$(( ($(date +%s) - 1767225600) / 60 ))
@@ -41,7 +41,7 @@ if [ -f signing.env ]; then
 fi
 
 # The app's decisions, tested first (test.sh): a build that gets them wrong isn't made
-./test.sh
+bash ./test.sh
 rm -rf build
 mkdir -p build/res/mipmap-xxxhdpi build/classes build/gen
 cp -r res/. build/res/
