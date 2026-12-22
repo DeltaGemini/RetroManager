@@ -62,7 +62,7 @@ RM_KEY_PASS="$KEY_PASS" "$TOOLS/apksigner" sign --ks "$KEY" --ks-key-alias "$KEY
     --out build/RetroManager.apk build/aligned.apk
 echo "Built $(pwd)/build/RetroManager.apk"
 # RetroManager serves the newest build itself, for the app to offer as an update
-# (frontend/app/ isn't in the repository: it goes into the image when that's built)
+# (frontend/app/ is in the repository: commit it only when it's the release build, signed with the maker's key)
 mkdir -p ../frontend/app
 cp build/RetroManager.apk ../frontend/app/RetroManager.apk
 echo "{\"code\": $VERSION_CODE, \"name\": \"$VERSION_NAME\"}" > ../frontend/app/version.json

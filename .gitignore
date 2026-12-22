@@ -30,9 +30,9 @@ dev-ssh.ps1
 homepage-widget/
 
 # The phone app: what build.sh makes, and the key it signs with
+# (frontend/app/ is not ignored: it holds the signed build the image serves)
 android/build/
 android/debug.keystore
-frontend/app/
 
 # The Switch themes' logos lettered in a Sega logo font: this installation's
 # own, not passed on (frontend/open/retromanager-logo.svg stands in for them)

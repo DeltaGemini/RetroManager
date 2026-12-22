@@ -13,6 +13,8 @@ Each version's big changes, then the bugs found and fixed since the version befo
 
 ### Bugs fixed
 
+- The repository now carries the current signed phone app (1.501033) in `frontend/app/`, so the image and the release serve it, instead of the old 1.418213. It is signed with the same key, so phones update over it.
+
 - Saves lying loose in `saves/`, and saves beside the games that RetroArch sorts into folders there (`roms/snes/Snes9x/`), weren't found.
 - A person's save in an emulator's or game's folder was listed, but playing in the browser or on the phone started without it and made a second one.
 - With saves sorted by emulator, a game could be given the save of a game of the same name on another system, and write over it.
