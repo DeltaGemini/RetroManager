@@ -76,7 +76,7 @@ The app's questions and messages (a save that differs, a core that didn't start,
 
 Tagging a version (`v2.8.0`) does it all: `.github/workflows/release.yml` builds and signs the app with `android/build.sh`, puts it in the image it publishes, and attaches it to the release. Nobody copies files. If nothing in the app (`android/`, its icon) changed since the last release, that release's app is reused, so phones aren't offered an update that changes nothing.
 
-It needs the key the phones already trust, kept as secrets of a GitHub *environment* named `android-release` (Settings > Environments), which should be limited to `v*` tags so no pull request or fork can read it:
+It needs the key the phones already trust, kept as secrets of a GitHub *environment* named `android-release` (Settings > Environments), which should be limited to `v*` tags so no pull request or fork can read it. Add yourself under *Required reviewers* too: a tagged release then waits (the run shows "Waiting for review" in the Actions tab) until you approve it, and nothing can use the key without your say-so. Keep your own backup of the key and its password, since GitHub won't show them again, and use the key for RetroManager only:
 
 - `ANDROID_KEYSTORE_B64`: the keystore file, base64. `ANDROID_KEYSTORE_PASS`: its password. `ANDROID_KEY_ALIAS`: the key's alias.
 - `ANDROID_CERT_SHA256` (a repository *variable*, not a secret; a certificate fingerprint is public): the SHA-256 of the key's certificate. The release stops if the app isn't signed with it, so a wrong key can't ship.

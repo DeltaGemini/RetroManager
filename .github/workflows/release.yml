@@ -5,7 +5,8 @@
 #
 # The app is signed with its maker's own key, so an update installs over the app
 # already on phones. The key is kept as secrets of the "android-release"
-# environment (Settings > Environments), which only v* tags may use, so no pull
+# environment (Settings > Environments), which only v* tags may use and whose
+# required reviewer approves each run (the release waits for that), so no pull
 # request or fork can reach it. Without them the release fails before anything
 # is published: it never ships an app signed with a throwaway key.
 name: Release
