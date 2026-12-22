@@ -300,6 +300,22 @@ def test_a_new_copy_is_taken_through_its_first_steps_once(client, root, monkeypa
     (root / "data" / "setup-test.json").unlink()
 
 
+def test_setup_looks_inside_the_library_folders_and_nowhere_else(client, root):
+    state = client.get("/api/setup").get_json()["library"]
+    assert {s["name"] for s in state["list"]} >= {"snes", "gba"} and all(isinstance(s["gamelist"], bool) for s in state["list"])
+    top = client.get("/api/setup/browse?root=roms").get_json()
+    assert top["success"] and top["parent"] is None
+    snes = next(f for f in top["folders"] if f["name"] == "snes")
+    assert snes["games"] >= 3 and snes["path"] == "snes"
+    inside = client.get("/api/setup/browse?root=roms&path=snes").get_json()
+    assert inside["parent"] == "" and inside["folders"] == []
+    assert client.get("/api/setup/browse?root=media").get_json()["success"]
+    for bad in ("../", "snes/../../data", "/etc"):
+        assert client.get("/api/setup/browse", query_string={"root": "roms", "path": bad}).status_code in (400, 404)
+    assert client.get("/api/setup/browse?root=data").status_code == 400
+    assert client.get("/api/setup/browse?root=roms&path=nosuch").status_code == 404
+
+
 def test_saves_can_be_kept_beside_the_games_and_are_then_everyones(client, root):
     game = {"system": "snes", "rom": "Game One (USA).sfc"}
     beside = root / "roms/snes/Game One (USA).srm"
