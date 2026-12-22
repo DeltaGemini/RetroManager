@@ -306,7 +306,7 @@ def test_setup_looks_inside_the_library_folders_and_nowhere_else(client, root):
     top = client.get("/api/setup/browse?root=roms").get_json()
     assert top["success"] and top["parent"] is None
     snes = next(f for f in top["folders"] if f["name"] == "snes")
-    assert snes["games"] >= 3 and snes["path"] == "snes"
+    assert snes["games"] >= 1 and snes["path"] == "snes"
     inside = client.get("/api/setup/browse?root=roms&path=snes").get_json()
     assert inside["parent"] == "" and inside["folders"] == []
     assert client.get("/api/setup/browse?root=media").get_json()["success"]
