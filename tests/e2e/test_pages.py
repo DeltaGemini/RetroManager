@@ -37,6 +37,25 @@ def test_a_game_opened_on_the_first_screen_goes_back_there(phone):
     expect(phone).not_to_have_url(re.compile(r"system="))   # (the address follows just after the screen)
 
 
+def test_leaving_a_game_the_moment_it_opens_leaves_no_address_behind(phone):
+    home_rows(phone)
+    phone.keyboard.press("ArrowRight")
+    # Escape in the very moment the game is drawn, before the page has written its address
+    phone.evaluate("""() => new Promise((done, failed) => {
+        const key = k => window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+        const drawn = new MutationObserver(() => {
+            if (!document.querySelector('.gd-title, .gd-heading')) return;
+            drawn.disconnect(); key('Escape'); done();
+        });
+        drawn.observe(document.body, { childList: true, subtree: true });
+        key('e');
+        setTimeout(() => failed(new Error('the game never opened')), 15000);
+    })""")
+    expect(phone.locator(".console-group-name").first).to_be_visible()
+    phone.wait_for_timeout(300)   # (time for a late one to be written)
+    assert "system=" not in phone.url
+
+
 def test_a_game_opened_from_its_system_goes_back_to_the_list(phone):
     phone.goto("/console?system=snes")
     phone.locator(".game-card-content").first.click()

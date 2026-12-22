@@ -530,7 +530,7 @@ function ConsoleSystems({ systems, home, installed, pad }) {
 
     if (open) {
         return <ConsoleGames key={open.system ? `s:${open.system.name}` : `l:${open.list.id}`} system={open.system} list={open.list} startOn={open.game} startShowing={open.show !== false} fromHome={!!open.fromHome} pad={pad}
-            onBack={() => { setOpen(null); setConsoleAddress(null); }} />;
+            onBack={() => setOpen(null)} />;
     }
     if (!rows.length) return <div className="console-screen"><div className="console-empty">No systems with games yet.</div></div>;
     const onGame = current && current.type === 'game';
@@ -622,6 +622,9 @@ function ConsoleGames({ system, list, startOn, startShowing = true, fromHome, on
         const where = game && (list ? keyOf(game) : game.path);
         setConsoleAddress({ ...(list ? { list: list.id } : { system: system.name }), [open ? 'game' : 'at']: where });
     }, [system?.name, list?.id, game && keyOf(game), narrow, showing]);
+    // Back on the systems, the address is the plain one again. (As this goes away, not on the key
+    // press: the effect above could still be waiting its turn then, and would put the game back in it.)
+    useEffect(() => () => setConsoleAddress(null), []);
     const select = React.useCallback((g, how) => {
         // Not without asking, when the open game has edits that aren't saved
         if (gdUnsaved.dirty && !window.confirm('Leave this game without saving your changes?')) return;

@@ -16,6 +16,7 @@ Each version's big changes, then the bugs found and fixed since the version befo
 - With saves sorted by emulator, a game could be given the save of a game of the same name on another system, and write over it.
 - Folder names with other capitals (`saves/SNES/`), and names with accents written the way a Mac does, weren't matched.
 - Thinning and renumbering save states counted the browser's own states, and different emulators' states, as one set.
+- The Console: leaving a game just as it opened could leave its address behind, so a reload opened the game again.
 - A pasted `retroarch.cfg` is read as RetroArch reads it: comments after a value, `1` for on, the first of two lines for one setting. `~` and `:` in folders are explained.
 
 ## 2.7.0 (20 December 2026)
