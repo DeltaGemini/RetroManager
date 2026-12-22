@@ -109,14 +109,17 @@ def test_the_library_opens_a_game_from_its_address(page, server):
 
 
 def test_the_first_run_page_walks_through_its_steps(page):
+    page.route("**/api/setup/done", lambda route: route.fulfill(json={"success": True}))   # (the demo isn't marked done)
     page.goto("/setup")
-    expect(page.get_by_role("heading", name="Your library")).to_be_visible()
+    expect(page.get_by_role("heading", name="Let's set up your environment")).to_be_visible()
     page.get_by_role("button", name="Next").click()
-    expect(page.get_by_role("heading", name=re.compile("ScreenScraper"))).to_be_visible()
-    page.get_by_role("button", name="Skip for now").click()
-    expect(page.get_by_role("heading", name=re.compile("Who can change things"))).to_be_visible()
-    page.get_by_role("button", name="Not now").click()
-    expect(page.get_by_role("heading", name="That's it")).to_be_visible()
+    expect(page.get_by_role("heading", name="Where are your games?")).to_be_visible()
+    page.get_by_role("button", name="Next").click()
+    expect(page.get_by_role("heading", name=re.compile("Game services"))).to_be_visible()
+    page.get_by_role("button", name="Skip").click()
+    expect(page.get_by_role("heading", name=re.compile("Who plays"))).to_be_visible()
+    page.get_by_role("button", name="Skip").click()
+    expect(page.get_by_role("heading", name="That's it. Here's your setup")).to_be_visible()
 
 
 def test_a_reload_comes_back_to_the_open_system_and_game(page, phone):
@@ -233,31 +236,28 @@ def test_the_library_columns_can_be_dragged_hidden_and_reset(page, phone):
 CFG = 'cheevos_password = "secret"\nsavefiles_in_content_dir = "false"\nsort_savefiles_enable = "true"\nsort_savestates_enable = "false"\n'
 
 
-def test_setup_reads_a_chosen_or_pasted_retroarch_cfg_and_sets_it_when_told(page, server):
+def test_setup_fills_the_save_settings_from_a_chosen_or_pasted_retroarch_cfg_and_keeps_them_on_next(page, server):
     before = api(server, "/api/setup")["saves"]
     sent = []
     page.on("request", lambda r: sent.append(r.post_data or "") if "retroarch-cfg" in r.url else None)
     try:
         page.goto("/setup")
-        expect(page.locator("#library-summary")).to_contain_text("RetroManager can see")
-        page.locator("#cfg-box > summary").click()
         expect(page.locator("#cfg-none")).to_contain_text("RETROARCH_DIR")
         page.locator("#cfg-upload").set_input_files({"name": "retroarch.cfg", "mimeType": "text/plain", "buffer": CFG.encode()})
         expect(page.locator("#cfg-notes")).to_contain_text("Saves are sorted by emulator")
-        assert api(server, "/api/setup")["saves"] == before          # only said so far
-        expect(page.locator("#save-sorting")).to_have_value("system")
-        page.locator("#cfg-use").click()
-        expect(page.locator("#cfg-used")).to_contain_text("Done")
-        expect(page.locator("#save-sorting")).to_have_value("core")
+        expect(page.locator("#save-sorting")).to_have_value("core")       # filled in below, not yet kept
         expect(page.locator("#state-sorting")).to_have_value("none")
+        assert api(server, "/api/setup")["saves"] == before
+        page.locator("#setup-next").click()
+        expect(page.locator("#games")).to_be_visible()
         now = api(server, "/api/setup")["saves"]
         assert (now["sorting"], now["state_sorting"]) == ("core", "none")
         # Pasted, and something that isn't one
-        page.get_by_text("Or paste what's in it").click()
+        page.goto("/setup")
+        page.get_by_role("button", name="paste it").click()
         page.locator("#cfg-text").fill("hello")
         page.locator("#cfg-read").click()
         expect(page.locator("#cfg-notes")).to_contain_text("doesn't look like a retroarch.cfg")
-        expect(page.locator("#cfg-use")).to_be_hidden()
         assert sent and not any("secret" in body for body in sent)   # passwords in it stay on the device
     finally:
         api(server, "/api/settings", {"values": {"save_location": "folders", "save_sorting": "system", "state_sorting": "same"}}, "PUT")
@@ -271,8 +271,27 @@ def test_setup_finds_retroarch_cfg_in_the_mounted_folder(page, demo):
         page.goto("/setup")
         expect(page.locator("#cfg-source")).to_have_text("retroarch.cfg says:")
         expect(page.locator("#cfg-notes")).to_contain_text("Saves are sorted by emulator")
-        expect(page.locator("#cfg-use")).to_be_visible()
-        expect(page.locator("#save-sorting")).to_have_value("system")
+        expect(page.locator("#save-sorting")).to_have_value("core")
     finally:
         (folder / "retroarch.cfg").unlink()
         folder.rmdir()
+
+
+def test_setup_goes_through_its_five_steps_and_the_optional_ones_can_be_skipped(page, server):
+    page.route("**/api/setup/done", lambda route: route.fulfill(json={"success": True}))   # (the demo isn't marked done)
+    page.goto("/setup")
+    page.get_by_text("Just a folder of games").click()
+    expect(page.locator("#saves-box")).to_be_hidden()
+    page.locator("#setup-next").click()
+    expect(page.locator("#library-summary")).to_contain_text("Found")
+    page.locator("#browse-roms").click()
+    expect(page.locator("#tree")).to_contain_text("snes")
+    page.locator("#browser-close").click()
+    page.get_by_role("button", name="Next").click()
+    page.locator("#services-skip").click()
+    expect(page.locator("#multi-box")).to_be_hidden()          # off unless asked for
+    page.locator("#multi").check()
+    expect(page.locator("#multi-box")).to_be_visible()
+    page.locator("#people-skip").click()
+    expect(page.locator("#summary")).to_contain_text("Not using RetroArch")
+    expect(page.locator("#summary")).to_contain_text("Everyone shares one set of saves")

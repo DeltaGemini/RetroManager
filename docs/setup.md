@@ -34,7 +34,7 @@ Both mounts must be writable: the app writes `gamelist.xml`, backups, uploads an
 
 With every one of them set, `RETRO_DIR` isn't needed (set it to anything). `PORT` changes the port from 5000. After changing `.env`, run `docker compose up -d` again.
 
-**Matching RetroArch's save folders.** **Tools › Set up** can set Settings › Saves from your `retroarch.cfg`. Choose the file on the device you're on, paste it, or have it found: set `RETROARCH_DIR` to RetroArch's config folder (`~/.config/retroarch` on Linux, with your home folder written out; `/opt/retropie/configs` on RetroPie), or put a copy of the file in `RETRO_DIR/retroarch`. It says what it read, and changes nothing until you press **Use these settings**. The folder is mounted read-only, only the lines about saves are used, and with login on only an admin can do this.
+**Matching RetroArch's save folders.** **Tools › Set up** can set Settings › Saves from your `retroarch.cfg`. Choose the file on the device you're on, paste it, or have it found: set `RETROARCH_DIR` to RetroArch's config folder (`~/.config/retroarch` on Linux, with your home folder written out; `/opt/retropie/configs` on RetroPie), or put a copy of the file in `RETRO_DIR/retroarch`. On the first-run page this is the first step: the save settings fill in from the file and are kept when you press **Next**. It says what it read, and changes nothing until then. The folder is mounted read-only, only the lines about saves are used, and with login on only an admin can do this.
 
 The saves mounts are optional. They're writable so [sync conflicts](library.md#saves-tool) can be resolved (add `:ro` to only view saves), and `save-backups` holds zipped backups and the versions set aside when resolving conflicts:
 

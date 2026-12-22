@@ -69,17 +69,27 @@ def _folder(key, label, path, written, holds):
 def _library():
     """{systems, games}: the system folders with anything in them, and a count of their files (top level only: quick)."""
     systems = games = 0
+    found = []
     try:
-        for folder in Path(ROMS_BASE).iterdir():
+        for folder in sorted(Path(ROMS_BASE).iterdir()):
             if not folder.is_dir() or folder.name.startswith('.') or folder.name == 'media':
                 continue
-            files = sum(1 for f in folder.iterdir() if not f.name.startswith('.') and f.suffix.lower() not in ('.xml', '.txt', '.cfg'))
+            files = _games_in(folder)
             if files:
                 systems += 1
                 games += files
+                found.append({'name': folder.name, 'games': files, 'gamelist': (folder / 'gamelist.xml').is_file()})
     except OSError:
         pass
-    return {'systems': systems, 'games': games}
+    return {'systems': systems, 'games': games, 'list': found}
+
+
+def _games_in(folder):
+    """How many files in a folder are games (top level only: quick)."""
+    try:
+        return sum(1 for f in folder.iterdir() if f.is_file() and not f.name.startswith('.') and f.suffix.lower() not in ('.xml', '.txt', '.cfg'))
+    except OSError:
+        return 0
 
 
 def _count(files, most=500):
@@ -120,6 +130,38 @@ def setup_state():
     docker-compose said), screenscraper (whether it's set up)}."""
     return jsonify(success=True, needed=needed(), folders=[_folder(*f) for f in FOLDERS], library=_library(), saves=_saves(),
                    on_host=os.environ.get('LIBRARY_ON_HOST') or None, screenscraper=scraper.configured)
+
+
+@app.route("/api/setup/browse", methods=["GET"])
+def setup_browse():
+    """?root=roms|media&path=: the folders inside one of the library's folders (path is
+    relative to it), for the setup page to look at what RetroManager can see:
+    {root, path, parent, folders: [{name, path, games, folders}]}. Read-only, and nothing
+    outside the two library folders can be asked for. Admins only."""
+    from flask import request
+    if not is_admin():
+        return jsonify(success=False, error="Only an admin can do that."), 403
+    bases = {'roms': Path(ROMS_BASE), 'media': Path(MEDIA_BASE)}
+    root = request.args.get('root', 'roms')
+    if root not in bases:
+        return jsonify(success=False, error="Unknown folder."), 400
+    base = bases[root].resolve()
+    wanted = (base / request.args.get('path', '').strip('/')).resolve()
+    if wanted != base and base not in wanted.parents:
+        return jsonify(success=False, error="That is outside the library."), 400
+    if not wanted.is_dir():
+        return jsonify(success=False, error="That folder isn't there."), 404
+    folders = []
+    try:
+        for child in sorted(wanted.iterdir(), key=lambda p: p.name.lower()):
+            if child.is_dir() and not child.name.startswith('.'):
+                folders.append({'name': child.name, 'path': child.relative_to(base).as_posix(), 'games': _games_in(child),
+                                'folders': any(c.is_dir() and not c.name.startswith('.') for c in child.iterdir())})
+    except OSError as e:
+        return jsonify(success=False, error=f"Couldn't look inside: {e}"), 500
+    here = wanted.relative_to(base).as_posix()
+    return jsonify(success=True, root=root, path='' if here == '.' else here,
+                   parent=None if wanted == base else ('' if wanted.parent == base else wanted.parent.relative_to(base).as_posix()), folders=folders)
 
 
 @app.route("/api/setup/done", methods=["POST"])

@@ -32,6 +32,7 @@
         h1 { font-size: 26px; font-weight: 650; }
         h2 { font-size: 19px; font-weight: 600; margin-bottom: 6px; }
         p, li { color: var(--text-primary); }
+        .stack { display: flex; flex-direction: column; gap: 12px; } .stack[hidden] { display: none; }
         .quiet { color: var(--text-secondary); font-size: 13.5px; }
         ol.steps { list-style: none; display: flex; gap: 8px; flex-wrap: wrap; }
         ol.steps li { font-size: 13px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--border-color); color: var(--text-secondary); }
@@ -60,7 +61,7 @@
         button.main { border-color: var(--accent-pink); background: var(--accent-pink); color: #fff; font-weight: 600; }
         button:disabled { opacity: 0.55; cursor: default; }
         #message, #folders-message, #login-message { min-height: 1.4em; font-size: 14px; color: var(--bad); }
-        #save-sorting, #state-sorting, #cfg-files, #cfg-text { box-sizing: border-box; width: 100%; padding: 8px 10px; font-size: 14px; background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: 6px; }
+        #save-sorting, #state-sorting, #cfg-files, #cfg-text, #admin-name { box-sizing: border-box; width: 100%; padding: 8px 10px; font-size: 14px; background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: 6px; }
         #cfg-text { font-family: monospace; margin: 8px 0; }
         #cfg-box > * { margin-top: 10px; }
         #cfg-notes { padding-left: 20px; margin: 6px 0 12px; }
@@ -68,6 +69,33 @@
         .choice { flex-direction: row; align-items: flex-start; gap: 10px; font-size: 14px; color: var(--text-primary); padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 8px; cursor: pointer; }
         .choice input { margin-top: 4px; }
         .choice:has(input:checked) { border-color: var(--accent-orange); }
+        .buttons.nav { justify-content: space-between; } .buttons.nav .spacer { flex: 1; }
+        .opt { font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border-color); color: var(--text-secondary); margin-left: 6px; font-weight: 400; vertical-align: middle; }
+        .drop { display: block; border: 2px dashed var(--border-color); border-radius: 10px; padding: 22px 14px; text-align: center; cursor: pointer; color: var(--text-primary); font-size: 14px; }
+        .drop:hover, .drop:focus-within { border-color: var(--accent-orange); }
+        .drop input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+        .links { font-size: 13px; color: var(--text-secondary); }
+        .links button { background: none; border: 0; padding: 0; font: inherit; color: var(--accent-orange); text-decoration: underline; cursor: pointer; }
+        details.fold { border: 1px solid var(--border-color); border-radius: 10px; padding: 0 14px; }
+        details.fold[open] { padding-bottom: 14px; }
+        details.fold > summary { cursor: pointer; padding: 11px 0; font-weight: 600; display: flex; gap: 10px; align-items: center; }
+        details.fold > summary small { margin-left: auto; font-weight: 400; color: var(--text-secondary); font-size: 13px; }
+        details.fold > div, details.fold > form { margin-top: 4px; display: flex; flex-direction: column; gap: 12px; }
+        .pathrow { display: flex; gap: 8px; } .pathrow input { flex: 1; }
+        .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .person { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 10px; border: 1px solid var(--border-color); border-radius: 8px; }
+        .person .name { flex: 1; font-weight: 600; min-width: 90px; } .person select { width: auto; padding: 6px 8px; font: inherit; background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: 6px; }
+        .person button { padding: 4px 10px; }
+        .modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; padding: 14px; z-index: 10; }
+        .modal[hidden] { display: none; }
+        .modal .box { background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 12px; padding: 16px; width: 100%; max-width: 460px; max-height: 86vh; display: flex; flex-direction: column; gap: 10px; }
+        #tree { overflow: auto; border: 1px solid var(--border-color); border-radius: 8px; padding: 6px; background: var(--bg-tertiary); min-height: 160px; }
+        #tree .row { display: flex; gap: 8px; align-items: baseline; padding: 4px 8px; border-radius: 5px; cursor: pointer; font-size: 14px; }
+        #tree .row:hover, #tree .row:focus { background: var(--bg-secondary); outline: none; }
+        #tree .row small { margin-left: auto; color: var(--text-secondary); }
+        .summary td:first-child { color: var(--text-secondary); width: 34%; }
+        .warn { color: var(--accent-orange); }
+        @media (max-width: 560px) { .two { grid-template-columns: 1fr; } .buttons.nav button { flex: 1 1 40%; }}
         @media (max-width: 560px) { form { grid-template-columns: 1fr; } td.state { text-align: left; } }
     </style>
 </head>
@@ -75,134 +103,176 @@
 <main>
     <header><img src="/icons/icon-192.png" alt=""><h1>Welcome to RetroManager</h1></header>
     <ol class="steps" aria-label="Steps">
-        <li data-step="folders">1 · Your library</li>
-        <li data-step="scraper">2 · ScreenScraper</li>
-        <li data-step="login">3 · Sign-in</li>
-        <li data-step="done">4 · Done</li>
+        <li data-step="setup">1 · Setup</li>
+        <li data-step="games">2 · Games</li>
+        <li data-step="services">3 · Services</li>
+        <li data-step="people">4 · People</li>
+        <li data-step="overview">5 · Overview</li>
     </ol>
 
-    <section id="folders">
+    <section id="setup">
         <div>
-            <h2>Your library</h2>
-            <p id="library-summary">Looking at the folders…</p>
-        </div>
-        <table id="folder-list" aria-label="Folders"></table>
-        <p class="note" id="where"></p>
-        <p class="note problem" id="folder-problem" hidden></p>
-        <div>
-            <h2>Where RetroArch keeps saves</h2>
-            <p class="quiet" id="saves-found"></p>
+            <h2>Let's set up your environment</h2>
+            <p class="quiet">How do you play your games?</p>
         </div>
         <div class="choices">
-            <label class="choice"><input type="radio" name="save-location" value="folders">
-                <span><b>In folders of their own</b> (the <code>saves</code> and <code>savestates</code> folders): what RetroArch does unless told otherwise, Batocera and EmuDeck too. Lets each person have their own saves later.</span></label>
-            <label class="choice"><input type="radio" name="save-location" value="roms">
-                <span><b>Beside the games</b>, in the ROM folders: RetroPie's way, and RetroArch's "write saves to the content directory". Saves are then shared by everyone.</span></label>
+            <label class="choice"><input type="radio" name="mode" value="retroarch" checked>
+                <span><b>I use RetroArch</b><br><span class="quiet">RetroManager finds your saves and puts new ones where RetroArch looks.</span></span></label>
+            <label class="choice"><input type="radio" name="mode" value="folder">
+                <span><b>Just a folder of games</b><br><span class="quiet">Nothing about saves is changed. You can set up RetroArch later, here in <b>Tools › Set up</b>.</span></span></label>
         </div>
-        <label>If your RetroArch sorts saves into…
-            <select id="save-sorting">
-                <option value="system">A folder for each system: saves/snes/</option>
-                <option value="core">A folder for each emulator: saves/Snes9x/</option>
-                <option value="content">A folder for each game folder: saves/Game One/</option>
-                <option value="content_core">Both: saves/Game One/Snes9x/</option>
-                <option value="none">No folders, all together: saves/</option>
-            </select></label>
-        <label>…and sorts save states into…
-            <select id="state-sorting">
-                <option value="same">The same kind of folders as saves (the usual)</option>
-                <option value="system">A folder for each system: savestates/snes/</option>
-                <option value="core">A folder for each emulator: savestates/Snes9x/</option>
-                <option value="content">A folder for each game folder: savestates/Game One/</option>
-                <option value="content_core">Both: savestates/Game One/Snes9x/</option>
-                <option value="none">No folders, all together: savestates/</option>
-            </select>
-            <span class="quiet">Saves and save states you already have are found whichever you choose; this only says where new ones are put. RetroArch sorts both by emulator ("sort by core") unless you turned that off.</span></label>
-        <details id="cfg-box">
-            <summary>Not sure? Let RetroManager read it from your <code>retroarch.cfg</code></summary>
-            <p class="quiet">That's RetroArch's own settings file. Only the lines about where saves go are read, nothing is kept, and nothing changes until you press <b>Use these settings</b>.</p>
-            <div id="cfg-found" hidden>
-                <label>Found in your RetroArch folder
-                    <select id="cfg-files"></select></label>
+
+        <div id="retroarch" class="stack">
+            <div id="cfg-intake" class="stack">
+                <label class="drop" id="cfg-drop"><input type="file" id="cfg-upload" accept=".cfg,.txt,text/plain">
+                    <b>Upload your retroarch.cfg</b><br><span class="quiet">Press to choose it, or drop it here. The settings below fill in from it.</span></label>
+                <p class="links">Or <span id="cfg-found-link" hidden><button type="button" data-cfg="found">pick it from the mounted folder</button> · </span><button type="button" data-cfg="paste">paste it</button> · <button type="button" data-cfg="manual">skip and set it by hand</button></p>
+                <p class="quiet" id="cfg-where">Usually <code>~/.config/retroarch/retroarch.cfg</code> on Linux, <code>/opt/retropie/configs/all/retroarch.cfg</code> on RetroPie, beside <code>retroarch.exe</code> on Windows. Only the lines about saves are read, and nothing is kept.</p>
             </div>
-            <p class="quiet" id="cfg-none" hidden></p>
-            <label>Choose the file on this device
-                <input type="file" id="cfg-upload" accept=".cfg,.txt,text/plain"></label>
-            <p class="quiet">Where it is: usually <code>~/.config/retroarch/retroarch.cfg</code> on Linux, <code>/opt/retropie/configs/all/retroarch.cfg</code> on RetroPie, beside <code>retroarch.exe</code> on Windows.</p>
-            <details>
-                <summary>Or paste what's in it</summary>
-                <textarea id="cfg-text" rows="5" aria-label="retroarch.cfg"></textarea>
+            <div id="cfg-found" class="stack" hidden>
+                <label>Found in your RetroArch folder <select id="cfg-files"></select></label>
+            </div>
+            <div id="cfg-paste" class="stack" hidden>
+                <textarea id="cfg-text" rows="5" aria-label="retroarch.cfg" placeholder="Paste the contents of retroarch.cfg"></textarea>
                 <div class="buttons"><button id="cfg-read">Read it</button></div>
-            </details>
+            </div>
             <div id="cfg-result" class="note" role="status" hidden>
                 <b id="cfg-source"></b>
                 <ul id="cfg-notes"></ul>
-                <div class="buttons"><button class="main" id="cfg-use">Use these settings</button><span id="cfg-used"></span></div>
             </div>
+            <p class="quiet" id="cfg-none" hidden>To have it found here by itself, set RETROARCH_DIR in the .env file beside docker-compose.yml to the folder it is in (docs/setup.md).</p>
+
+            <details class="fold" id="saves-box" open>
+                <summary>Save settings <small id="saves-tag">as set now</small></summary>
+                <p class="quiet" id="saves-found"></p>
+                <div class="choices">
+                    <label class="choice"><input type="radio" name="save-location" value="folders">
+                        <span><b>Saves in folders of their own</b><br><span class="quiet">The <code>saves</code> and <code>savestates</code> folders: RetroArch's usual way, Batocera and EmuDeck too. Each person can have their own saves later.</span></span></label>
+                    <label class="choice"><input type="radio" name="save-location" value="roms">
+                        <span><b>Saves beside the games</b><br><span class="quiet">In the ROM folders: RetroPie's way, and RetroArch's "write saves to the content directory". Shared by everyone.</span></span></label>
+                </div>
+                <div class="two">
+                    <label>Saves sorted into
+                        <select id="save-sorting">
+                            <option value="system">A folder for each system: saves/snes/</option>
+                            <option value="core">A folder for each emulator: saves/Snes9x/</option>
+                            <option value="content">A folder for each game folder: saves/Game One/</option>
+                            <option value="content_core">Both: saves/Game One/Snes9x/</option>
+                            <option value="none">No folders: saves/</option>
+                        </select></label>
+                    <label>Save states sorted into
+                        <select id="state-sorting">
+                            <option value="same">The same as saves (the usual)</option>
+                            <option value="system">A folder for each system</option>
+                            <option value="core">A folder for each emulator</option>
+                            <option value="content">A folder for each game folder</option>
+                            <option value="content_core">Both</option>
+                            <option value="none">No folders</option>
+                        </select></label>
+                </div>
+                <p class="quiet">Saves you already have are found whichever you choose; this only says where new ones are put. RetroArch sorts both by emulator ("sort by core") unless you turned that off.</p>
+            </details>
+        </div>
+        <div id="setup-message" role="alert"></div>
+        <div class="buttons nav"><span class="spacer"></span><button class="main" id="setup-next">Next</button></div>
+    </section>
+
+    <section id="games" hidden>
+        <div>
+            <h2>Where are your games?</h2>
+            <p class="quiet" id="library-summary">Looking at the folders…</p>
+        </div>
+        <label>Games folder
+            <div class="pathrow"><input id="games-path" readonly aria-label="Games folder"><button type="button" id="browse-roms">Look inside…</button></div></label>
+        <p class="note problem" id="folder-problem" hidden></p>
+        <details class="fold" id="systems-box">
+            <summary>What was found <small id="systems-tag"></small></summary>
+            <table id="system-list" aria-label="Systems"></table>
+            <p class="quiet">A game without a gamelist entry shows a <b>Missing Metadata</b> badge; one is written when you scrape or edit it. Batocera, RetroPie and EmuDeck keep pictures and videos beside the games (<code>roms/snes/images</code>): those show as they are.</p>
         </details>
-        <div id="folders-message" role="alert"></div>
-        <div class="buttons"><button class="main" id="folders-next">Next</button><button id="look-again">Look again</button></div>
+        <details class="fold">
+            <summary>Where everything is kept <small>set in the .env file</small></summary>
+            <table id="folder-list" aria-label="Folders"></table>
+            <p class="quiet" id="where"></p>
+        </details>
+        <div class="buttons nav"><button data-go="setup">Back</button><button class="main" data-go="services">Next</button></div>
     </section>
 
-    <section id="scraper" hidden>
+    <section id="services" hidden>
         <div>
-            <h2>ScreenScraper (optional)</h2>
-            <p>RetroManager fetches each game's description, box art, screenshots and videos from sites that keep them. <a href="https://www.screenscraper.fr" target="_blank" rel="noopener noreferrer">ScreenScraper</a> has the most for old consoles, and asks every program that uses it to identify itself, so it needs two things from you.</p>
+            <h2>Game services <span class="opt">optional</span></h2>
+            <p class="quiet">They add descriptions, box art and achievements. Skip this and add them later in <b>Tools › Settings</b>, where the other sources (IGDB, SteamGridDB, TheGamesDB, LaunchBox) are too. They're kept in RetroManager's own folder on this machine and sent only to the service.</p>
         </div>
-        <ol class="how">
-            <li><b>An account of your own.</b> Register at <a href="https://www.screenscraper.fr" target="_blank" rel="noopener noreferrer">screenscraper.fr</a> (free; the site is in French with an English option at the top). That gives you a <b>user name and password</b>.</li>
-            <li><b>Developer credentials.</b> Signed in there, open the site's <b>forum</b> and ask for API access for a program: say it's for your own copy of RetroManager, a game library manager. ScreenScraper's team reply with a <b>developer ID and password</b>. It's done by hand, so it can take a few days.</li>
-            <li>Enter them below. The developer pair is what turns ScreenScraper on; your user name and password raise how much you may fetch each day.</li>
-        </ol>
-        <p class="quiet">They're kept in RetroManager's own folder on this machine and sent only to ScreenScraper. You can add or change them later in <b>Tools › Settings</b>, where the other sources (IGDB, RetroAchievements, SteamGridDB, TheGamesDB, LaunchBox) are too.</p>
-        <form id="keys" autocomplete="off">
-            <label>Developer ID<input name="screenscraper_login" autocomplete="off"></label>
-            <label>Developer password<input name="screenscraper_password" type="password" autocomplete="new-password"></label>
-            <label>Your user name<input name="screenscraper_user" autocomplete="off"></label>
-            <label>Your password<input name="screenscraper_user_password" type="password" autocomplete="new-password"></label>
-        </form>
-        <p class="note">Without ScreenScraper, RetroManager still works: games are listed and played, and pictures can come from libretro's thumbnails, GameTDB and Steam, which ask for nothing.</p>
-        <div id="message" role="alert"></div>
-        <div class="buttons">
-            <button class="main" id="save-keys">Save and go on</button>
-            <button id="skip-keys">Skip for now</button>
-            <button data-go="folders">Back</button>
-        </div>
+        <details class="fold" id="ss-box">
+            <summary>ScreenScraper <small>descriptions, art, videos</small></summary>
+            <p class="quiet">It has the most for old consoles. You need a free account at <a href="https://www.screenscraper.fr" target="_blank" rel="noopener noreferrer">screenscraper.fr</a> (user name and password), and developer credentials: ask for API access on its forum, saying it's for your own copy of RetroManager. They reply with a developer ID and password, by hand, so it can take a few days.</p>
+            <form id="ss-form" autocomplete="off">
+                <label>Developer ID<input name="screenscraper_login" autocomplete="off"></label>
+                <label>Developer password<input name="screenscraper_password" type="password" autocomplete="new-password"></label>
+                <label>Your user name<input name="screenscraper_user" autocomplete="off"></label>
+                <label>Your password<input name="screenscraper_user_password" type="password" autocomplete="new-password"></label>
+            </form>
+        </details>
+        <details class="fold" id="ra-box">
+            <summary>RetroAchievements <small>achievements</small></summary>
+            <p class="quiet">Your user name and Web API key are on your <a href="https://retroachievements.org/settings" target="_blank" rel="noopener noreferrer">RetroAchievements settings</a> page.</p>
+            <form id="ra-form" autocomplete="off">
+                <label>User name<input name="retroachievements_user" autocomplete="off"></label>
+                <label>Web API key<input name="retroachievements_api_key" type="password" autocomplete="new-password"></label>
+            </form>
+        </details>
+        <p class="quiet">Without them RetroManager still works: pictures come from libretro's thumbnails, GameTDB and Steam, which ask for nothing. The first scrape says if a service doesn't accept the details.</p>
+        <div id="services-message" role="alert"></div>
+        <div class="buttons nav"><button data-go="games">Back</button><span class="spacer"></span><button id="services-skip">Skip</button><button class="main" id="services-next">Next</button></div>
     </section>
 
-    <section id="login" hidden>
+    <section id="people" hidden>
         <div>
-            <h2>Who can change things (recommended)</h2>
-            <p>As it is, anyone who can reach RetroManager on your network can edit the library, delete games and change settings. Turn on login, and each person picks themselves when they open it: you're the admin, with a PIN, and people you add later can play and keep their own lists but not change the library.</p>
+            <h2>Who plays? <span class="opt">optional</span></h2>
+            <p class="quiet">By default everyone shares one set of saves, favourites and play statuses, and anyone on your network can change the library.</p>
         </div>
-        <form id="admin" autocomplete="off">
-            <label>Your name<input name="name" maxlength="24" autocomplete="off" placeholder="e.g. Sam"></label>
-            <label>A PIN (4 to 8 digits)<input name="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="new-password"></label>
-            <label>The PIN again<input name="again" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="new-password"></label>
-            <label class="choice" id="take-label" hidden><input type="checkbox" name="take" checked>
-                <span>The saves already in the library are mine (they move to your own folder; leave this off to keep them shared)</span></label>
-        </form>
-        <p class="quiet">Names, PINs and who's an admin can be changed later in <b>Tools › Profiles and login</b>, where login can be switched off again too.</p>
-        <div id="login-message" role="alert"></div>
-        <div class="buttons">
-            <button class="main" id="turn-on">Turn on login</button>
-            <button id="skip-login">Not now</button>
-            <button data-go="scraper">Back</button>
+        <label class="choice"><input type="checkbox" id="multi">
+            <span><b>Support multiple users</b><br><span class="quiet">Each person gets their own saves, favourites and play history.</span></span></label>
+        <div id="multi-box" class="stack" hidden>
+            <p class="note"><b>One thing in RetroArch is still needed.</b> Each person's saves go in their own folder (<code>saves/Sam/</code>, <code>savestates/Sam/</code>), but RetroArch has to be told to load from it: your emulation system must switch to the person's folder (RetroPie has a profile switcher for this; see docs/profiles.md). Until then RetroArch keeps using the shared saves. The browser player and the phone app use each person's folder straight away.</p>
+            <p class="note" id="beside-note" hidden>Your saves are kept beside the games, so they are shared by everyone whatever is set here.</p>
+            <div id="people-list" class="stack"></div>
+            <div class="buttons"><input id="new-name" maxlength="24" placeholder="Add a name, e.g. Sam" aria-label="Name" style="flex:1;min-width:140px"><button id="add-person">Add</button></div>
+            <label class="choice" id="take-label" hidden><input type="checkbox" id="take" checked>
+                <span>The saves already in the library are the first person's (they move to their folder; leave this off to keep them shared)</span></label>
+            <label class="choice"><input type="checkbox" id="login">
+                <span><b>Ask who's playing, and protect changes with a PIN</b><br><span class="quiet">Only admins change the library and settings. Players can play and keep their own lists.</span></span></label>
+            <form id="pin-form" class="stack" autocomplete="off" hidden>
+                <label>Admin
+                    <select id="admin-name"></select></label>
+                <div class="two">
+                    <label>A PIN (4 to 8 digits)<input name="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="new-password"></label>
+                    <label>The PIN again<input name="again" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="new-password"></label>
+                </div>
+            </form>
         </div>
+        <div id="people-message" role="alert"></div>
+        <div class="buttons nav"><button data-go="services">Back</button><span class="spacer"></span><button id="people-skip">Skip</button><button class="main" id="people-next">Next</button></div>
     </section>
 
-    <section id="done" hidden>
+    <section id="overview" hidden>
         <div>
-            <h2>That's it</h2>
-            <p id="done-summary"></p>
+            <h2>That's it. Here's your setup</h2>
+            <p class="quiet">All of it can be changed later in <b>Tools › Settings</b> and <b>Tools › Profiles and login</b>.</p>
         </div>
-        <ol class="how">
-            <li><b>Add games:</b> <b>➕ Add games</b> at the top of every page takes files from this device, or put them in the games folder, one folder per system.</li>
-            <li><b>Fetch their details:</b> open a system and press <b>Scan</b>, then <b>Bulk</b> to scrape what's missing.</li>
-            <li><b>More than one person?</b> <b>Tools › Profiles and login</b> gives each their own favourites and a sign-in, and their own saves where saves are kept in folders of their own.</li>
-            <li><b>On a phone:</b> the Android app plays the library in RetroArch; the "Android app" page of the documentation (docs/phone.md) has it.</li>
-        </ol>
-        <div class="buttons"><button class="main" id="finish">Open RetroManager</button></div>
+        <table class="summary" id="summary" aria-label="Your setup"></table>
+        <p class="quiet"><b>Next:</b> open a system, press <b>Scan</b>, then <b>Bulk</b> to fetch what's missing. <b>➕ Add games</b> at the top of every page takes files from this device. The Android app plays the library in RetroArch (docs/phone.md).</p>
+        <div class="buttons nav"><button data-go="people">Back</button><button class="main" id="finish">Open RetroManager</button></div>
     </section>
+
+    <div class="modal" id="browser" hidden>
+        <div class="box" role="dialog" aria-label="Folders RetroManager can see">
+            <h2 id="browser-title">Inside the games folder</h2>
+            <p class="quiet">What RetroManager can see. To use other folders, change them in the .env file (see docs/setup.md): which folders a container may see is decided where it's started.</p>
+            <div id="tree"></div>
+            <div class="buttons nav"><button id="browser-up">Up</button><button class="main" id="browser-close">Close</button></div>
+        </div>
+    </div>
 </main>
 <script src="/setup.js"></script>
 </body>
