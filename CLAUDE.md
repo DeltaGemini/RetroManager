@@ -23,6 +23,6 @@ Save folder layouts: tests/test_retroarch_layouts.py checks every RetroArch sort
 
 ## Releases
 - CHANGELOG.md: add to "## Unreleased"; at release rename it "## X.Y.Z (date)". No version elsewhere.
-- A release needs the signed phone app built on the owner's PC (android/build.sh, owner's key). Cloud sessions
-  can't tag: merge the changelog PR, then give the owner the 4 commands (build, commit frontend/app, tag, push).
+- A release = tag vX.Y.Z. release.yml builds and signs the phone app in CI (android-release environment secrets, docs/phone.md),
+  reusing the last app if android/ is unchanged. Cloud sessions can't tag: merge the changelog PR, give the owner the tag command.
 - release.yml publishes the changelog section. Don't write separate release-notes files.

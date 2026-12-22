@@ -1,11 +1,13 @@
-# A release: when a version is tagged (v1.2.3), the image is built for PCs and
-# for 64-bit Raspberry Pis and published to GitHub's registry, and a release is
-# made with the Android app attached.
+# A release: when a version is tagged (v1.2.3), the phone app is built and signed
+# (unless nothing in it changed since the last release), the image is built for PCs
+# and for 64-bit Raspberry Pis with that app inside and published to GitHub's
+# registry, and a release is made with the app attached.
 #
-# The app isn't built here: it has to be signed with its maker's own key, which
-# stays with them. It's built beforehand (android/build.sh) and comes in the
-# repository at frontend/app/, which is also where the image serves it from to
-# phones that ask whether there's a newer one.
+# The app is signed with its maker's own key, so an update installs over the app
+# already on phones. The key is kept as secrets of the "android-release"
+# environment (Settings > Environments), which only v* tags may use, so no pull
+# request or fork can reach it. Without them the release fails before anything
+# is published: it never ships an app signed with a throwaway key.
 name: Release
 
 on:
@@ -19,8 +21,11 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    environment: android-release
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       # The release's notes: the notice, then this version's section of CHANGELOG.md (its big
       # changes and the bugs fixed). A version with no section there isn't released (checked first, before anything is published).
@@ -41,6 +46,46 @@ jobs:
             echo
             cat section.md
           } > notes.md
+
+      # The phone app. Its version is the minute it's built, so a build with nothing new in it would
+      # offer phones a pointless update: when the app's sources are as they were at the last
+      # release that carried one built here (it has version.json attached), that release's app is reused.
+      - name: The phone app, built and signed (or the last one, if nothing in it changed)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sources="android frontend/icons/icon-192.png"
+          prev=$(git tag --list 'v*' --sort=-v:refname | grep -vx "$GITHUB_REF_NAME" | head -1 || true)
+          if [ -n "$prev" ] && git diff --quiet "$prev" HEAD -- $sources \
+              && gh release view "$prev" --json assets --jq '.assets[].name' | grep -qx version.json; then
+            echo "Nothing in the app changed since $prev: its app is reused."
+            mkdir -p frontend/app
+            gh release download "$prev" --pattern version.json --dir frontend/app --clobber
+            gh release download "$prev" --pattern 'RetroManager-*.apk' --output frontend/app/RetroManager.apk --clobber
+            exit 0
+          fi
+          for v in KEYSTORE_B64 KEYSTORE_PASS KEY_ALIAS CERT_SHA256; do
+            [ -n "${!v}" ] || { echo "The phone app has changed, so it has to be signed, but $v isn't set. See docs/phone.md (Building and releasing the app): add it to the android-release environment (secrets) or the repository's variables." >&2; exit 1; }
+          done
+          echo "::add-mask::$KEYSTORE_PASS"
+          printf '%s' "$KEYSTORE_B64" | base64 -d > android/release.keystore
+          printf 'KEYSTORE=release.keystore\nKEY_ALIAS=%s\nKEYSTORE_PASS=%s\n' "$KEY_ALIAS" "$KEYSTORE_PASS" > android/signing.env
+          export ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          bash android/build.sh
+          rm -f android/release.keystore android/signing.env
+          # It must be the key the phones already trust, or no phone could update to it
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          got=$("$tools/apksigner" verify --print-certs android/build/RetroManager.apk | sed -n 's/.*certificate SHA-256 digest: *//p' | head -1 | tr -d ': ' | tr a-f A-F)
+          want=$(printf '%s' "$CERT_SHA256" | tr -d ': ' | tr a-f A-F)
+          if [ "$got" != "$want" ]; then
+            echo "The app is signed with a different key than ANDROID_CERT_SHA256 says: phones couldn't update to it." >&2
+            exit 1
+          fi
 
       - name: The image's name (lower case, as the registry wants it)
         run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
@@ -80,5 +125,7 @@ jobs:
         with:
           name: RetroManager ${{ steps.notes.outputs.version }}
           generate_release_notes: true
-          files: ${{ steps.app.outputs.file }}
+          files: |
+            ${{ steps.app.outputs.file }}
+            frontend/app/version.json
           body_path: notes.md
