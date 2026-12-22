@@ -99,15 +99,26 @@ def relink_score(orphan_path: str, rom_path: str) -> float:
 class MediaIndex:
     """One listing of a system's media folders, for fast repeated lookups."""
 
-    def __init__(self, media_base: Path, media_system: str):
+    def __init__(self, media_base: Path, media_system: str, rom_folder: Optional[Path] = None, rom_system: str = ''):
         self.media_system = media_system
         # folder -> (stem.lower() -> file name, title_key -> file name, all file names)
         self.folders: Dict[str, Tuple[Dict[str, str], Dict[str, str], list]] = {}
-        root = media_base / media_system
+        # folder -> the system name its URLs start with, where it isn't media_system
+        self._prefix: Dict[str, str] = {}
+        self._load(media_base / media_system, media_system, set(), None)
+        if rom_folder is not None:
+            # EmulationStation (Batocera, RetroPie, EmuDeck) keeps a system's pictures
+            # and videos beside its games: <system>/images, <system>/videos...
+            # Read-only: only folders the media folder doesn't already have.
+            self._load(rom_folder, rom_system, set(self.folders), set(MEDIA_FOLDER_FIELDS))
+
+    def _load(self, root: Path, prefix: str, skip: set, only: Optional[set]) -> None:
         if not root.is_dir():
             return
         for folder in sorted(root.iterdir()):
             if not folder.is_dir() or folder.name == ORPHANED_FOLDER:
+                continue
+            if folder.name in skip or (only is not None and folder.name not in only):
                 continue
             by_stem, by_title, names = {}, {}, []
             try:
@@ -123,6 +134,8 @@ class MediaIndex:
                 if key:
                     by_title.setdefault(key, f.name)
             self.folders[folder.name] = (by_stem, by_title, names)
+            if prefix != self.media_system:
+                self._prefix[folder.name] = prefix
 
     def find(self, folder: str, rom_stem: str, exact: bool = False) -> Optional[str]:
         """Media-relative path ("Sys/folder/file") for a ROM, or None.
@@ -136,7 +149,7 @@ class MediaIndex:
         if not name and not exact:
             key = title_key(rom_stem)
             name = by_title.get(key) if key else None
-        return f"{self.media_system}/{folder}/{name}" if name else None
+        return f"{self._prefix.get(folder, self.media_system)}/{folder}/{name}" if name else None
 
     def discover(self, rom_stem: str, exact: bool = False) -> Dict[str, str]:
         """{Game field: media-relative path} for every known folder with a match.

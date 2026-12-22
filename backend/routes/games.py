@@ -8,7 +8,7 @@ from pathlib import Path
 from lxml import etree
 from backend.models import Game
 from backend.folder_games import is_game_folder
-from backend.media_index import strip_dot_slash
+from backend.media_index import MEDIA_EXTENSIONS, MEDIA_FOLDER_FIELDS, strip_dot_slash
 from backend.systems import browser_playable, phone_players
 from backend.routes.accounts import person
 from backend.core import (
@@ -317,6 +317,13 @@ def serve_media(media_path):
             logger.warning(f"Path traversal attempt: {media_path}")
             return jsonify(error="Path traversal not allowed"), 403
         
+        # EmulationStation keeps media beside the games: <roms>/<system>/images/...
+        if not full_path.exists() and media_type in MEDIA_FOLDER_FIELDS:
+            beside = (Path(ROMS_BASE) / system_name / media_type).resolve()
+            in_roms = (beside / filename).resolve()
+            if in_roms.is_relative_to(beside) and in_roms.is_file() and in_roms.suffix.lower() in MEDIA_EXTENSIONS:
+                return send_from_directory(in_roms.parent, in_roms.name)
+
         # Try exact match first
         if full_path.exists():
             logger.debug(f"Found exact match: {full_path}")

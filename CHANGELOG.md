@@ -2,6 +2,12 @@
 
 Each version's big changes, then the bugs found and fixed since the version before. A release's page on GitHub shows its section of this file (`.github/workflows/release.yml`), so a version is tagged only once its section is here.
 
+## Unreleased
+
+### Big changes
+
+1. **EmulationStation libraries show their pictures and videos.** Batocera, RetroPie and EmuDeck keep a system's media beside its games (`<system>/images`, `<system>/videos`) and name it `./images/...` in `gamelist.xml`. Those now show in the library, whether or not a game has a gamelist entry, without moving anything into the media folder. This media is shown but never moved or deleted by the cleanup tools.
+
 ## 2.7.0 (20 December 2026)
 
 With the phone app 1.501033. (The 2.6.0 release page carried the older app, 1.418213, so 2.6.0's phone app changes reach phones with this one.)
