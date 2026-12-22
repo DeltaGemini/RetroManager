@@ -17,9 +17,20 @@ cd RetroManager
 docker compose up -d
 ```
 
-Then open `http://<this machine>:5000` from your own network (don't open the port to the internet: see [Keeping it safe](docs/setup.md#keeping-it-safe)). The first time, RetroManager takes you through five short steps: how you play (it can read your `retroarch.cfg`), where your games are, game-service sign-ins (ScreenScraper, RetroAchievements), and whether several people share it. Everything after the first step can be skipped. Nothing has to be edited first: the library is a folder called `RetroGames` beside `docker-compose.yml` until you [point it at folders you already have](docs/setup.md#1-paths).
+Then open `http://<this machine>:5000` from your own network (don't open the port to the internet: see [Keeping it safe](docs/setup.md#keeping-it-safe)). The first time, RetroManager takes you through five short steps: how you play (RetroArch, or just a folder; it can read your `retroarch.cfg`), where your games are, optional ScreenScraper and RetroAchievements sign-ins, and whether several people share it. Everything after the first step can be skipped. Nothing has to be edited first: the library is a folder called `RetroGames` beside `docker-compose.yml` until you [point it at folders you already have](docs/setup.md#1-paths).
 
-To run the published image instead of building it, put `image: ghcr.io/deltagemini/retromanager:latest` in place of `build: .` in `docker-compose.yml`. The Android app is in each [release](https://github.com/DeltaGemini/RetroManager/releases), and RetroManager offers it to phones itself (see [The Android app](docs/phone.md)).
+**Using the published image** (no build, and it suits a NAS or a compose manager): [`docker-compose.yml`](docker-compose.yml) is the template. Swap `build: .` for the `image:` line in it, copy [`.env.example`](.env.example) to `.env` and set `RETRO_DIR` (or the per-folder settings) to your folders. Images are published for PCs and 64-bit Raspberry Pis when a version is released, and `docker compose pull && docker compose up -d` updates.
+
+**The Android app** is attached to each [release](https://github.com/DeltaGemini/RetroManager/releases), and RetroManager offers it to phones itself (see [The Android app](docs/phone.md)). It is not rebuilt with every image: the image carries the app that was in the repository when the version was tagged. To serve a newer build of your own, put `RetroManager.apk` and `version.json` (what `android/build.sh` makes) in a folder and mount it over the app folder, with the optional line in `docker-compose.yml`.
+
+## Will it work with my setup?
+
+RetroManager reads and manages a library laid out as `roms/<system>/`, with pictures and videos in `media/` (or beside the games). Two kinds of library work:
+
+- **EmulationStation** (Batocera, RetroPie, EmuDeck), with each system's `gamelist.xml` kept in its ROM folder: it is read and written back (backed up first), and media named in it is shown, including `./images` and `./videos` kept beside the games.
+- **Plain folders with no gamelist**: games are found by file extension, scraped and shown with a Missing Metadata badge, and a `gamelist.xml` is written when you save.
+
+**RetroArch playlists (`.lpl`) are not read.** If RetroArch is where your games are listed, point RetroManager at the folders the games are in. RetroArch's save layouts are understood: saves and states per system, per emulator (RetroArch's default), per game folder, loose or beside the games, and **Tools > Set up** can match them from your `retroarch.cfg`. `.zip` and `.7z` archives are not treated as games, and a few systems need a BIOS you supply.
 
 ## What it does
 

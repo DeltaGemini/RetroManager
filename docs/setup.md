@@ -90,6 +90,8 @@ The old environment variables (`SCREENSCRAPER_LOGIN`, `IGDB_CLIENT_ID`, `RETROAC
 docker compose up -d --build
 ```
 
+With the published image (`image:` in `docker-compose.yml`), run `docker compose pull && docker compose up -d` instead. The image is published when a version is released, so it is never ahead of the latest release.
+
 Open `http://<NAS IP>:5000`.
 
 ### 4. Check it's up
