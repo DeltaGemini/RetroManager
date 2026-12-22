@@ -7,6 +7,7 @@ Each version's big changes, then the bugs found and fixed since the version befo
 ### Big changes
 
 1. **EmulationStation libraries show their pictures and videos.** Batocera, RetroPie and EmuDeck keep a system's media beside its games (`<system>/images`, `<system>/videos`) and name it `./images/...` in `gamelist.xml`. Those now show in the library, whether or not a game has a gamelist entry, without moving anything into the media folder. This media is shown but never moved or deleted by the cleanup tools.
+2. **Saves are found however RetroArch sorts them.** Saves and states sorted by game folder (`saves/Game One/`), by emulator and then game folder (`saves/Snes9x/Game One/`), or nested deeper are found. A new setting, Settings > Saves, says where RetroManager puts the ones it makes: turn on "my saves are sorted into a folder for each game folder" if yours are. Tools > Set up can also read it for you: paste your `retroarch.cfg` and it sets Settings > Saves and says in plain words which folders to mount.
 
 ## 2.7.0 (20 December 2026)
 

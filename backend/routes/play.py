@@ -27,6 +27,7 @@ from flask import jsonify, request, send_file
 from backend.core import (
     ROMS_BASE,
     saves_beside_roms,
+    saves_sorted_by_game_folder,
     _rom_exists,
     _system_path_or_none,
     app,
@@ -206,18 +207,29 @@ def _game_folder(system_name, rom_path):
 # (Settings > Saves): folders of their own, a person's inside them, or beside
 # the game, everyone's. (The browser's own states are apart: _state_file.)
 
+def _sorted_name(system_name, rom_path):
+    """The folder inside saves/ or savestates/ for a game: its system, or with
+    "sort by content directory" the name of the folder it is in (the system's
+    own for a game loose in it)."""
+    if saves_sorted_by_game_folder():
+        parent = Path(strip_dot_slash(rom_path)).parent.name
+        if parent:
+            return parent
+    return system_name
+
+
 def _saves_folder(system_name, rom_path, profile):
     if saves_beside_roms():
         return _game_folder(system_name, rom_path)
-    profile = _whose(profile)
-    return Path(SAVES_BASE) / system_name if profile == SHARED else Path(SAVES_BASE) / profile / system_name
+    profile, name = _whose(profile), _sorted_name(system_name, rom_path)
+    return Path(SAVES_BASE) / name if profile == SHARED else Path(SAVES_BASE) / profile / name
 
 
 def _states_folder(system_name, rom_path, profile):
     if saves_beside_roms():
         return _game_folder(system_name, rom_path)
-    profile = _whose(profile)
-    return Path(SAVESTATES_BASE) / system_name if profile == SHARED else Path(SAVESTATES_BASE) / profile / system_name
+    profile, name = _whose(profile), _sorted_name(system_name, rom_path)
+    return Path(SAVESTATES_BASE) / name if profile == SHARED else Path(SAVESTATES_BASE) / profile / name
 
 
 def _kept_as(path, states=False):

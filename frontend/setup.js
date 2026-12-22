@@ -53,6 +53,8 @@ const look = async () => {
         : 'No saves yet. Choose the way your RetroArch is set up (if you’re not sure, the first: it’s what RetroArch does unless told otherwise).';
     const chosen = beside || separate ? (location === 'roms' || suggested === 'roms' ? 'roms' : 'folders') : location;
     document.querySelectorAll('input[name="save-location"]').forEach(input => { input.checked = input.value === chosen; });
+    $('save-sorting').checked = state.saves.sorting === 'content';
+    syncSorting();
     const bad = folders.filter(f => !f.exists || (f.written && !f.writable));
     $('folder-problem').hidden = !bad.length;
     if (bad.length) {
@@ -61,15 +63,39 @@ const look = async () => {
     }
 };
 $('look-again').addEventListener('click', look);
+// Sorting by game folder only means something for saves in folders of their own
+const syncSorting = () => {
+    const picked = (document.querySelector('input[name="save-location"]:checked') || {}).value;
+    $('sorting-choice').hidden = picked === 'roms';
+};
+document.querySelectorAll('input[name="save-location"]').forEach(input => input.addEventListener('change', syncSorting));
+// Read the choices off a pasted retroarch.cfg
+$('cfg-read').addEventListener('click', async () => {
+    const notes = $('cfg-notes');
+    try {
+        const d = await (await fetch('/api/setup/retroarch-cfg', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: $('cfg-text').value }) })).json();
+        if (!d.success) throw new Error(d.error || 'it could not be read');
+        if (d.found) {
+            document.querySelectorAll('input[name="save-location"]').forEach(input => { input.checked = input.value === d.save_location; });
+            $('save-sorting').checked = d.save_sorting === 'content';
+            syncSorting();
+        }
+        notes.replaceChildren(...d.notes.map(n => el('li', { textContent: n })), ...(d.found ? [el('li', { textContent: 'The choices above are set to match. Press Next to keep them.' })] : []));
+    } catch (e) {
+        notes.replaceChildren(el('li', { textContent: `Couldn't read it: ${e.message}` }));
+    }
+});
 // On to ScreenScraper, with where saves are kept said first if it isn't as it was
 $('folders-next').addEventListener('click', async () => {
     const picked = (document.querySelector('input[name="save-location"]:checked') || {}).value;
     $('folders-message').textContent = '';
-    if (picked && state && picked !== state.saves.location) {
+    const sorting = $('save-sorting').checked ? 'content' : 'system';
+    if (picked && state && (picked !== state.saves.location || sorting !== state.saves.sorting)) {
         try {
-            const d = await (await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values: { save_location: picked } }) })).json();
+            const d = await (await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values: { save_location: picked, save_sorting: sorting } }) })).json();
             if (!d.success) throw new Error(d.error || 'it wasn’t saved');
             state.saves.location = picked;
+            state.saves.sorting = sorting;
         } catch (e) {
             $('folders-message').textContent = `Couldn't save where saves are kept: ${e.message}`;
             return;

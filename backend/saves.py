@@ -108,21 +108,51 @@ class SaveFinder:
     def available(self) -> Dict[str, bool]:
         return {name: root.is_dir() for name, root in self.roots.items()}
 
+    # How far below a person's (or the shared) folder a save may sit: saves/<core>/<game folder>/<rom>.srm
+    # is two folders down, so this leaves room for odd layouts.
+    MAX_DEPTH = 4
+
     def _search_dirs(self, root: Path, owner: Path, system: str, is_person: bool):
-        """Folders under one owner (a person, or the shared root) that can hold this system's saves."""
+        """Folders under one owner (a person, or the shared root) that can hold this system's saves:
+        its own folder, and every folder below that isn't another system's: emulator-named ones
+        (mGBA/, "sort by core"), a game's own folder ("sort by content directory"), and those
+        inside each other, down to MAX_DEPTH."""
         systems = self.system_folders()
         dirs = [owner / system]
-        try:
-            for child in owner.iterdir():
-                if not child.is_dir() or child.name.startswith('.') or child.name == system:
+        found = []
+
+        def walk(folder: Path, depth: int):
+            try:
+                children = sorted(c for c in folder.iterdir() if c.is_dir())
+            except OSError:
+                return
+            for child in children:
+                name = child.name
+                if name.startswith('.') or (depth == 1 and name == system):
                     continue
-                if child.name in systems:  # another system's folder
+                if depth == 1 and not is_person and (name in self.profiles or name == 'users'):
                     continue
-                if not is_person and (child.name in self.profiles or child.name == 'users'):
+                if depth == 1 and name in systems:  # another system's folder
                     continue
-                dirs.append(child)  # emulator-named folder, e.g. mGBA
-        except OSError:
-            pass
+                found.append(child)
+                if depth < self.MAX_DEPTH:
+                    walk(child, depth + 1)
+
+        walk(owner, 1)
+        # (what's inside this system's own folder counts too: saves/gba/<game folder>/)
+        own = owner / system
+        if own.is_dir():
+            def walk_own(folder: Path, depth: int):
+                try:
+                    children = sorted(c for c in folder.iterdir() if c.is_dir() and not c.name.startswith('.') and c.name != 'Browser')
+                except OSError:
+                    return
+                for child in children:
+                    dirs.append(child)
+                    if depth < self.MAX_DEPTH - 1:
+                        walk_own(child, depth + 1)
+            walk_own(own, 1)
+        dirs.extend(found)
         if is_person:
             dirs.append(owner)  # loose files in the person's folder
         return dirs

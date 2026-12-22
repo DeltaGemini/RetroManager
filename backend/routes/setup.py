@@ -19,6 +19,8 @@ from flask import jsonify
 
 from backend.core import (
     app,
+    apply_settings,
+    _request_json,
     BIOS_BASE,
     DATA_DIR,
     INBOX_BASE,
@@ -33,6 +35,7 @@ from backend.core import (
     scraper,
     settings,
 )
+from backend import retroarch_cfg
 from backend.saves import is_save_file
 from backend.routes.accounts import accounts, is_admin
 
@@ -88,7 +91,7 @@ def _count(files, most=500):
 
 
 def _saves():
-    """{location: 'folders' | 'roms', beside_roms, in_folders}: where saves are
+    """{location: 'folders' | 'roms', beside_roms, in_folders, sorting: 'system' | 'content'}: where saves are
     kept (Settings > Saves), and how many save files are found each way
     (counting stops at 500), to suggest which way RetroArch keeps them here."""
     def in_folders():
@@ -104,7 +107,7 @@ def _saves():
         separate = _count(in_folders())
     except OSError:
         separate = 0
-    return {'location': settings.get('save_location') or 'folders', 'beside_roms': beside, 'in_folders': separate}
+    return {'location': settings.get('save_location') or 'folders', 'beside_roms': beside, 'in_folders': separate, 'sorting': settings.get('save_sorting') or 'system'}
 
 
 @app.route("/api/setup", methods=["GET"])
@@ -129,3 +132,18 @@ def setup_done():
         logger.warning(f"Couldn't note that setup is done: {e}")
         return jsonify(success=False, error=f"RetroManager can't write to its own folder ({DONE.parent}): {e}"), 500
     return jsonify(success=True)
+
+
+@app.route("/api/setup/retroarch-cfg", methods=["POST"])
+def setup_retroarch_cfg():
+    """Body: {text: the contents of a retroarch.cfg, apply?: true}. What the file says about
+    where saves are kept, as {found, save_location, save_sorting, notes}; with apply, the two
+    Settings > Saves values are set to it (admins only)."""
+    body = _request_json()
+    result = retroarch_cfg.suggest(str(body.get("text") or "")[:1_000_000])
+    if body.get("apply") and result["found"]:
+        if not is_admin():
+            return jsonify(success=False, error="Only an admin can do that."), 403
+        settings.update({"save_location": result["save_location"], "save_sorting": result["save_sorting"]})
+        apply_settings()
+    return jsonify(success=True, **result)
