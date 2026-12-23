@@ -44,6 +44,25 @@ RetroManager reads and manages a library laid out as `roms/<system>/`, with pict
 - **Saves**: each game's saves and save states, Syncthing conflicts resolved, zipped backups, and a profile per person if you want one. [More](docs/library.md#saves-tool) · [Profiles](docs/profiles.md)
 - **Achievements, play history, stats**: RetroAchievements progress, what's been played and when, and a dashboard tile. [More](docs/library.md)
 
+## The API
+
+Everything the pages and the Android app do goes through a JSON HTTP API on the same port (`http://<host>:5000/api/...`), so you can script a library the same way: [GameManager](https://github.com/DeltaGemini/GameManager) reads it to show RetroManager games. What you can do with it:
+
+- **Browse**: list systems, a system's games and one game's details, the missing-media report, library stats, the Bookcase and Timeline data, and thumbnails scaled to a few sizes.
+- **Edit the library**: create, update and remove game entries (a preview shows the XML a save would write), upload media, set favourites, play status and collections.
+- **Add games**: resumable uploads, then analyse, identify and commit to file them into the right system.
+- **Scrape**: look up a game on each source, apply the pictures and fields you pick, run the background scrape, generate 3D boxes and Mix pictures, and match series on IGDB.
+- **Library health**: scan every system, then fix what it finds (relink, rename, merge discs, move duplicates, empty ROMs and orphaned media aside), run the ROM check, and restore or prune gamelist backups.
+- **Play**: serve ROMs, BIOS and EmulatorJS files to the browser, and read and write battery saves and save states for a person, including RetroArch's own states.
+- **Phone app**: what the app needs to start a game in RetroArch, played notices, and RetroArch setup shared between phones.
+- **Saves and backups**: list a game's saves, resolve Syncthing conflicts, renumber or thin save states, zip save backups, back up RetroManager's own data.
+- **Achievements and stats**: RetroAchievements progress and unlocks, play history, and the Console's home data.
+- **Settings and people**: read and change settings (keys are never sent back), first-run setup, and profiles, PINs and sign-in.
+
+**There are no API keys.** With login off, which is how it starts, anyone who can reach the port can use every route above, including ones that edit settings and delete games and ROM files (`DELETE /api/systems/<system>/games/<rom path>?delete_rom=1`, `POST /api/storage/delete`). Turn on login before sharing the network, and read [Keeping it safe](docs/setup.md#keeping-it-safe). With login on, every request needs a signed-in device and players can only read and keep their own lists and saves. Browsers are stopped from changing anything from another site's page; curl and apps are not.
+
+Every route, with its body and what it returns, is in [API](docs/api.md).
+
 ## Documentation
 
 | Page | What's in it |
