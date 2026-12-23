@@ -1,7 +1,7 @@
 # The tests, on every push and pull request: the API's (tests/), the
 # pages' in a real browser against a demo library of made-up games
 # (tests/e2e/), again on the pages as the image builds them, the phone app's
-# decisions (android/test.sh), lint, and that the plain JavaScript parses. A release (release.yml) is only made from a tagged version.
+# decisions (android/test.sh), lint, and that the plain JavaScript parses; and the image builds for arm64. A release (release.yml) is only made from a tagged version.
 name: Tests
 
 on:
@@ -54,3 +54,17 @@ jobs:
       # The phone app's plain decisions (android/src/.../Decide.java), with the runner's own JDK
       - name: The phone app's tests
         run: bash android/test.sh
+
+  # The image builds for both platforms the release publishes (release.yml), so a
+  # dependency without an arm64 wheel fails here, not at release. Built, never pushed.
+  image-arm64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/arm64
+          push: false
