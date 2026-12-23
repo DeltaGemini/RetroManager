@@ -2,6 +2,12 @@
 
 Each version's big changes, then the bugs found and fixed since the version before. A release's page on GitHub shows its section of this file (`.github/workflows/release.yml`), so a version is tagged only once its section is here.
 
+## Unreleased
+
+### Under the hood
+
+- Pillow 13 (picture handling), and a smaller image: the build tools (setuptools, wheel) and the libxml2/libxslt development packages are no longer left in it.
+
 ## 2.8.0 (22 December 2026)
 
 ### Big changes

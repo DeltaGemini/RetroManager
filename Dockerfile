@@ -13,13 +13,11 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-RUN apt-get update && apt-get install -y \
-    libxml2-dev \
-    libxslt-dev \
-    && rm -rf /var/lib/apt/lists/*
-
 COPY backend/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Nothing needs setuptools or wheel at run time (lxml and Pillow ship wheels with
+# their own libraries), so the final image drops them.
+RUN pip install --no-cache-dir -r requirements.txt \
+    && pip uninstall -y setuptools wheel
 
 COPY backend/ ./backend/
 COPY --from=frontend /build/frontend/ ./frontend/
