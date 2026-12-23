@@ -19,6 +19,7 @@ All routes are under `http://<host>:5000`.
 | POST | `/api/systems/<system>/duplicates/resolve` | `{groups: [{keep, remove: [...]}]}`: move extra copies to `DATA_PATH/duplicates/` |
 | GET | `/api/systems/<system>/launch-files?rom=<path>` | PC games: every program in the game's folder, likeliest first |
 | POST | `/api/systems/<system>/launch-file` | `{from, to}`: point a PC game at another program in its folder |
+| POST | `/api/systems/<system>/disc-tracks/merge` | `{paths?: [...]}`: fold gamelist entries for a disc's tracks into its `.cue` entry (all when omitted; no files touched) |
 | POST | `/api/systems/<system>/names/style` | `{paths?: [...]}`: rename entries to the house name style (all when omitted) |
 | POST | `/api/systems/<system>/relink` | `{pairs: [{from, to}]}`: repoint entries and rename their media |
 | POST | `/api/systems/<system>/link-media` | `{paths?: [...]}`: fill empty or broken media fields (all when omitted) |
@@ -155,6 +156,19 @@ Older routes, taking a JSON body with `system`:
 | GET | `/api/play/info?system=&rom=` | Whether a game can be played in the browser, and what the player needs |
 | GET | `/api/rom/<system>/<path>` | The ROM file, for the browser emulator |
 | GET, PUT | `/api/play/save?system=&rom=&profile=` | Read or write a person's battery save for browser play |
+| GET | `/api/rom-disc/<system>/<path>.zip` | A disc game (`.cue`) with its track files as one zip, for the browser emulator |
+| GET | `/api/play/bios/<system>/<name>` | The BIOS file the system plays with in the browser |
+| GET | `/api/save-states/renumber` | How many numbered save states would get new slot numbers |
+| POST | `/api/save-states/renumber` | Number each person's save states of each game 1, 2, 3... oldest first |
+| GET | `/api/save-states/thin?keep=` | Which save states keeping each person's newest `keep` per game would move |
+| POST | `/api/save-states/thin` | `{keep, renumber?}`: move older save states to `save-backups/thinned-states/<time>/` (never an auto state) |
+| GET | `/api/accounts/shared-saves` | How many saves and states belong to nobody in particular: `{saves, states}` |
+| GET | `/api/system-pictures` | Whether the theme's system pictures are installed, and which the Console uses |
+| GET | `/api/setup` | First-run state: the folders and whether they exist and are writable, library counts, where saves are kept |
+| GET | `/api/setup/browse` | Browse folders for the first-run page |
+| POST | `/api/setup/done` | Mark first-run setup as gone through (admin) |
+| GET | `/api/setup/retroarch-cfg` | The `retroarch.cfg` files found in RetroArch's mounted folder (admin) |
+| POST | `/api/setup/retroarch-cfg` | `{text` or `file, apply?}`: what a `retroarch.cfg` says about save folders; `apply` sets Settings > Saves (admin) |
 | GET | `/api/settings` | The settings in groups; passwords and keys only say whether they're set |
 | PUT | `/api/settings` | `{values: {key: value}}`: save and apply settings (`""` clears one) |
 | GET | `/api/scrape-sources` | Which sources can be used, and which need a key |
