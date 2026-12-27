@@ -9,11 +9,17 @@ file is kept in DATA_PATH/replaced-roms/<date-time>/<system>/ (Tools > Storage).
 
 /api/systems/<system>/rom-version   GET ?rom=: the version noted; PUT {rom, version}: note it
 /api/systems/<system>/replace-rom   POST {rom, upload (an /api/uploads id), version?}
-/api/systems/<system>/patch-rom     POST {rom, upload (an IPS, UPS or BPS patch), as: replace | new, name?, version?}
+/api/systems/<system>/patch-rom     POST {rom, upload (an IPS, UPS, BPS or xdelta patch), as: replace | new, name?, version?, track?}
+
+A .cue disc game takes a patch on one of its track files (track: its name, as /rom-files lists it;
+the first, the data track, when none is given): in place (the old track kept, as a replaced ROM),
+or as a new disc game, the whole disc copied under the new name with the patched track and a .cue
+naming the new files.
 """
 
 import hashlib
 import os
+import re
 import shutil
 import time
 import zlib
@@ -121,9 +127,10 @@ def replace_rom(system_name):
     return jsonify(**result), status
 
 
-def _swap(system_name, rom, path, new_file, new_ext, what, version, patch=None):
+def _swap(system_name, rom, path, new_file, new_ext, what, version, patch=None, game=None):
     """Put new_file in place of the game's ROM, under its name (its own extension if it's another
-    kind of file), the old one kept in replaced-roms/: ({success, rom, kept, version...}, HTTP status)."""
+    kind of file), the old one kept in replaced-roms/: ({success, rom, kept, version...}, HTTP status).
+    game: the game the file is a part of (a disc's .cue, for a track), whose version record it is."""
     # The old name, so its saves, states and pictures still go with it
     target = path.with_suffix(path.suffix if new_ext == path.suffix.lower() else new_ext)
     new_rom = str(Path(rom).with_suffix(target.suffix)) if target != path else rom
@@ -151,6 +158,10 @@ def _swap(system_name, rom, path, new_file, new_ext, what, version, patch=None):
 
     kept_rel = str(kept.relative_to(DATA_DIR))
     # (before the move below, whose hooks would otherwise carry the old record over first)
+    if game:
+        rom_versions.replaced(f"{system_name}/{game}", f"{system_name}/{game}", kept_rel, version, patch=patch)
+        logger.info(f"Replaced {system_name}/{rom}, a track of {game}, with {what}; the old one is in {kept_rel}")
+        return {'success': True, 'rom': game, 'kept': kept_rel, **rom_versions.get(f"{system_name}/{game}")}, 200
     rom_versions.replaced(f"{system_name}/{rom}", f"{system_name}/{new_rom}", kept_rel, version, patch=patch)
     if new_rom != rom:
         try:
@@ -164,8 +175,9 @@ def _swap(system_name, rom, path, new_file, new_ext, what, version, patch=None):
 
 # The largest patch taken (a translation of a big disc can be tens of MB)
 PATCH_LIMIT = 256 * 1024 * 1024
-# The largest ROM patched (it's read whole)
-PATCH_ROM_LIMIT = 512 * 1024 * 1024
+# The largest ROM (or disc track) patched: it's read whole, so a CD's (up to 900 MB) and not a DVD's
+PATCH_ROM_LIMIT = 1024 * 1024 * 1024
+_CUE_FILE = re.compile(r'^(\s*FILE\s+)(?:"[^"]+"|\S+)', re.IGNORECASE | re.MULTILINE)
 
 
 @app.route("/api/systems/<system_name>/patch-rom", methods=["POST"])
@@ -182,20 +194,34 @@ def patch_rom(system_name):
 
 def _patch_rom(system_name, data):
     """Body: {rom, upload (the patch, an /api/uploads id), as: "replace" | "new", name? (the new
-    game's, for "new"), version?}. The patch applied to the game's ROM: in its place (as Replace,
-    the old one kept), or as a new game beside it. -> {success, rom, notes, crc32, sha1, ...}"""
+    game's, for "new"), version?, track? (a .cue disc's: the track file patched)}. The patch applied
+    to the game's ROM: in its place (as Replace, the old one kept), or as a new game beside it.
+    -> {success, rom, notes, crc32, sha1 (the patched file's), track (a disc's), ...}"""
     path, rom = _rom(system_name, data.get("rom"))
     if not path:
         return jsonify(success=False, error="Unknown system or ROM"), 404
-    if path.suffix.lower() in _SEVERAL_FILES or path.suffix.lower() in ('.zip', '.7z'):
-        return jsonify(success=False, error="A patch goes on the ROM itself: this game is a disc list or an archive"), 400
+    tracks, patched_file = None, path
+    if path.suffix.lower() == '.cue':
+        from backend.routes.play import _disc_files
+        tracks = [f for f in _disc_files(system_name, rom) if f.suffix.lower() != '.cue']
+        if not tracks:
+            return jsonify(success=False, error="This disc's track files aren't there"), 400
+        root = _system_path_or_none(system_name).resolve()
+        # (a .cue can name any path: only files inside the system's folder are patched)
+        tracks = [f for f in tracks if f.resolve().is_relative_to(root)]
+        patched_file = next((f for f in tracks if f.name == (data.get("track") or (tracks[0].name if tracks else None))), None)
+        if not patched_file:
+            return jsonify(success=False, error="That isn't one of this disc's track files"), 400
+    elif path.suffix.lower() in _SEVERAL_FILES or path.suffix.lower() in ('.zip', '.7z'):
+        return jsonify(success=False, error="A patch goes on a ROM, or a .cue disc's track: this game is a list of discs, "
+                                            "a disc of another kind or an archive"), 400
     upload = importer.resolve(f"upload:{data.get('upload') or ''}")
     if not upload:
         return jsonify(success=False, error="The patch hasn't finished uploading"), 400
-    if upload['size'] > PATCH_LIMIT or path.stat().st_size > PATCH_ROM_LIMIT:
+    if upload['size'] > PATCH_LIMIT or patched_file.stat().st_size > PATCH_ROM_LIMIT:
         return jsonify(success=False, error="Too large to patch here"), 400
     try:
-        original = path.read_bytes()
+        original = patched_file.read_bytes()
         patched, notes = apply_patch(original, Path(upload['path']).read_bytes())
         if patched == original:
             # (an IPS patch writes bytes as they are, so one may write what's there already)
@@ -207,6 +233,8 @@ def _patch_rom(system_name, data):
     patch_name = upload['name']
     before = _ra_game(system_name, path) if _ra_checked(system_name) else None
     sums = {'crc32': f"{zlib.crc32(patched) & 0xFFFFFFFF:08x}", 'sha1': hashlib.sha1(patched).hexdigest()}
+    if tracks:
+        sums['track'] = patched_file.name
     version = data.get("version")
 
     if data.get("as") == "new":
@@ -218,9 +246,14 @@ def _patch_rom(system_name, data):
             return jsonify(success=False, error=f"There's already a {target.name}: choose another name"), 409
         new_rom = str(Path(rom).with_name(target.name))
         try:
-            part = target.with_name(f".{target.name}.part")
-            part.write_bytes(patched)
-            part.replace(target)
+            if tracks:
+                conflict = _new_disc(path, tracks, patched_file, patched, name)
+                if conflict:
+                    return jsonify(success=False, error=f"There's already a {conflict}: choose another name"), 409
+            else:
+                part = target.with_name(f".{target.name}.part")
+                part.write_bytes(patched)
+                part.replace(target)
         except OSError as e:
             return jsonify(success=False, error=f"The patched game couldn't be written ({e})"), 500
         try:
@@ -239,10 +272,61 @@ def _patch_rom(system_name, data):
         tmp.write_bytes(patched)
     except OSError as e:
         return jsonify(success=False, error=f"The patched ROM couldn't be written ({e})"), 500
-    result, status = _swap(system_name, rom, path, tmp, path.suffix.lower(), f"itself patched with {patch_name}", version, patch=patch_name)
+    if tracks:
+        track_rom = patched_file.relative_to(_system_path_or_none(system_name)).as_posix()
+        result, status = _swap(system_name, track_rom, patched_file, tmp, patched_file.suffix.lower(),
+                               f"itself patched with {patch_name}", version, patch=patch_name, game=rom)
+    else:
+        result, status = _swap(system_name, rom, path, tmp, path.suffix.lower(), f"itself patched with {patch_name}", version, patch=patch_name)
     if result.get('success'):
         _invalidate_caches()
         result['achievements'] = _achievements(system_name, before, result['rom'])
     else:
         tmp.unlink(missing_ok=True)
     return jsonify(**result, notes=notes, **sums), status
+
+
+def _new_disc(cue, tracks, patched_file, patched, name):
+    """A copy of the disc beside it, named `name`: its tracks (the patched one with `patched`) and a .cue
+    naming them. None once it's there, else the name of a file already there (nothing written)."""
+    stem = cue.stem
+    def renamed(track, number):
+        if len(tracks) == 1:
+            return name + track.suffix
+        if track.name.lower().startswith(stem.lower()):     # "Game (Track 2).bin": "New Name (Track 2).bin"
+            return name + track.name[len(stem):]
+        return f"{name} (Track {number:02d}){track.suffix}"
+    names = {t: renamed(t, i) for i, t in enumerate(tracks, 1)}
+    if len({n.lower() for n in names.values()}) < len(tracks):
+        names = {t: f"{name} (Track {i:02d}){t.suffix}" for i, t in enumerate(tracks, 1)}
+    new_cue = cue.with_name(name + cue.suffix)
+    for f in [new_cue] + [cue.with_name(n) for n in names.values()]:
+        if f.exists():
+            return f.name
+    by_name = {t.name.lower(): n for t, n in names.items()}
+    def refile(m):
+        named = m.group(0)[len(m.group(1)):].strip('"').replace('\\', '/').rsplit('/', 1)[-1]
+        return f'{m.group(1)}"{by_name[named.lower()]}"' if named.lower() in by_name else m.group(0)
+    sheet = _CUE_FILE.sub(refile, cue.read_bytes().decode('utf-8', 'surrogateescape'))
+    written = []
+    try:
+        for t, n in names.items():
+            part = cue.with_name(f".{n}.part")
+            written.append(part)
+            if t == patched_file:
+                part.write_bytes(patched)
+            else:
+                shutil.copyfile(t, part)
+        part = cue.with_name(f".{new_cue.name}.part")
+        written.append(part)
+        part.write_bytes(sheet.encode('utf-8', 'surrogateescape'))
+        # (the tracks first, the .cue last: until it's there, there's no new game to find)
+        for t, n in names.items():
+            cue.with_name(f".{n}.part").replace(cue.with_name(n))
+            written.append(cue.with_name(n))
+        part.replace(new_cue)
+    except OSError:
+        for f in written:
+            f.unlink(missing_ok=True)
+        raise
+    return None

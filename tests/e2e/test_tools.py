@@ -163,6 +163,30 @@ def test_a_patch_makes_a_new_game_beside_the_old(page, server):
     assert any(g["path"] == "./Browser Test Hack.gba" for g in api(server, "/api/systems/gba/games")["games"])
 
 
+def test_a_disc_takes_a_patch_on_the_track_chosen(page, server, demo):
+    folder = demo / "roms" / "psx"
+    (folder / "Browser Disc.cue").write_text('FILE "Browser Disc (Track 1).bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n'
+                                             'FILE "Browser Disc (Track 2).bin" BINARY\n  TRACK 02 AUDIO\n    INDEX 01 00:00:00\n')
+    (folder / "Browser Disc (Track 1).bin").write_bytes(b"\x01" * 4096)
+    (folder / "Browser Disc (Track 2).bin").write_bytes(b"\x02" * 4096)
+    page.goto("/?system=psx&game=./Browser%20Disc.cue")
+    head = page.locator(".gd-section-head", has_text="ROM file")
+    expect(head).to_be_visible()
+    if head.get_attribute("aria-expanded") != "true":
+        head.click()
+    expect(page.get_by_role("button", name="Replace with an updated ROM…")).to_have_count(0)   # (a disc is several files)
+    page.get_by_role("button", name="Apply a patch…").click()
+    track = page.locator(".gd-replace select")
+    expect(track).to_have_value("Browser Disc (Track 1).bin")
+    track.select_option("Browser Disc (Track 2).bin")
+    page.locator(".gd-replace input[type=file]").set_input_files({"name": "Browser Disc Fix.ips", "mimeType": "application/octet-stream", "buffer": _ips([(0, b"FIX")])})
+    page.get_by_role("radio", name="In place of this track").check()
+    page.get_by_role("button", name="Apply the patch").click()
+    expect(page.locator(".gd-romfile")).to_contain_text("patched with Browser Disc Fix.ips")
+    assert (folder / "Browser Disc (Track 2).bin").read_bytes()[:3] == b"FIX"
+    assert (folder / "Browser Disc (Track 1).bin").read_bytes() == b"\x01" * 4096
+
+
 def test_a_games_picture_opens_fitted_to_a_phones_screen_and_back_closes_it(phone, server):
     game = _games(server, "psx")[0]
     phone.goto(f"/?system=psx&game={game['path']}")

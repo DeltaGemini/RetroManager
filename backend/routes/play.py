@@ -46,6 +46,7 @@ from backend.core import (
 )
 from backend.media_index import strip_dot_slash
 from backend.saves import SHARED, same_name
+from backend.scanner import _CUE_FILE_RE
 from backend import pi_states
 from backend.systems import bios_file, browser_playable, core_folder_plays, emulatorjs_system, normalize_system_name, retroarch_core_folder
 
@@ -153,7 +154,15 @@ def _disc_files(system_name, rom_path):
                 continue
             source = matches[0]
         files.append(source)
-    return files
+    # The tracks in the order the .cue names them (Track 1, the data track, first)
+    order = {}
+    try:
+        if files and files[0].suffix.lower() == '.cue':
+            for m in _CUE_FILE_RE.finditer(files[0].read_text(errors='replace')):
+                order.setdefault((m.group(1) or m.group(2)).replace('\\', '/').rsplit('/', 1)[-1].lower(), len(order))
+    except OSError:
+        pass
+    return files[:1] + sorted(files[1:], key=lambda f: order.get(f.name.lower(), len(order)))
 
 
 def _disc_zip(system_name, rom_path):

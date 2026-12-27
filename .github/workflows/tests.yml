@@ -23,6 +23,7 @@ jobs:
 
       - name: What RetroManager and its tests need
         run: |
+          sudo apt-get install -y xdelta3
           pip install -r backend/requirements.txt pytest playwright
           python -m playwright install --with-deps chromium
 

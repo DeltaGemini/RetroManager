@@ -72,7 +72,7 @@ Refs are `upload:<id>` or `inbox:<path in the inbox>`.
 | POST | `/api/fill/picture` | The body is a picture pasted in (PNG, JPEG, WebP, GIF; 30 MB at most), kept a day: `token`, `url`; applied as `made:<token>` |
 | GET/PUT | `/api/systems/<system>/rom-version` | `?rom=` / `{rom, version}`: the version noted for a game's ROM, with what it replaced |
 | POST | `/api/systems/<system>/replace-rom` | `{rom, upload, version?}`: an `/api/uploads` file put in place of the ROM under its name; the old one kept in `replaced-roms/` |
-| POST | `/api/systems/<system>/patch-rom` | `{rom, upload, as: replace \| new, name?, version?}`: an IPS, UPS or BPS patch (an `/api/uploads` file) applied to the ROM, in its place or as a new game: `rom`, `notes`, `crc32`, `sha1` |
+| POST | `/api/systems/<system>/patch-rom` | `{rom, upload, as: replace \| new, name?, version?, track?}`: an IPS, UPS, BPS or xdelta patch (an `/api/uploads` file) applied to the ROM, in its place or as a new game; for a `.cue` disc, to one of its track files (`track`, as `rom-files` names it; the first when none is given), a new game being a copy of the whole disc: `rom`, `notes`, `crc32`, `sha1` (the patched file's), `track` |
 | GET | `/api/duplicates` | Every game more than once, by name (the Scan) and by identical files (the ROM check), as one list (`?system=` for one) |
 | POST | `/api/storage/delete` | `{area, items}`, `{area, older_than_days}` or `{area, all: true}`: delete for good |
 | GET | `/api/media-viewer` | `?folder=box2d` (or mix, wheel...): every game of every system with that picture's path, or none |

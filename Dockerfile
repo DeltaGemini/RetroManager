@@ -13,6 +13,10 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
+# (xdelta3 applies xdelta patches: backend/rom_patch.py)
+RUN apt-get update && apt-get install -y --no-install-recommends xdelta3 \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY backend/requirements.txt .
 # Nothing needs setuptools or wheel at run time (lxml and Pillow ship wheels with
 # their own libraries), so the final image drops them.

@@ -2,6 +2,19 @@
 
 Each version's big changes, then the bugs found and fixed since the version before. A release's page on GitHub shows its section of this file (`.github/workflows/release.yml`), so a version is tagged only once its section is here.
 
+## Unreleased
+
+(Renamed to the version, with its date, when it's released.)
+
+### Big changes
+
+1. **xdelta patches**: **Apply a patch…** takes xdelta patches (`.xdelta`, `.vcdiff`), the way most DS and disc fan translations come, as well as IPS, UPS and BPS. The result is checked against the patch's checksums, so a patch for another ROM (another region or revision, or a trimmed DS ROM) is refused, naming the file it was made from. The image has the `xdelta3` program, which applies them.
+2. **Patches for disc games**: a `.cue` disc game takes a patch too, on the track you choose (the first, the data track, unless you choose another), in place of that track or as a new game: a copy of the whole disc under the new name, with the patched track and its own `.cue`. Tracks up to 1 GB (a CD's), and ROMs up to 1 GB too (512 MB before).
+
+### Bugs fixed
+
+- A disc game's ROM file section listed its tracks in the folder's order, not the `.cue`'s; they're in the `.cue`'s order now, Track 1 first.
+
 ## 2.8.1 (23 December 2026)
 
 ### Under the hood
