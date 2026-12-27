@@ -49,7 +49,7 @@ With [devkitPro](https://devkitpro.org) (devkitARM and libctru; `3ds-dev` and `3
 
 or without installing anything: `docker run --rm -v "$PWD/3ds":/src -w /src devkitpro/devkitarm make`. CI builds it on every push and keeps the `.3dsx` with the run (Actions, **RetroManager3DS**).
 
-A `.cia` for FBI isn't built yet.
+CI also builds a `.cia` (install it with FBI) with makerom, kept with the run as **RetroManager3DS-cia**; its title settings are in `app.rsf`. Not yet tried on a console.
 
 ## Layout and tests
 
