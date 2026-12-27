@@ -1,0 +1,63 @@
+# What makerom needs to turn the build into a .cia (the usual homebrew settings: the app runs from the SD card, with direct SD access)
+BasicInfo:
+  Title                   : RetroManager
+  CompanyCode             : "00"
+  ProductCode             : CTR-P-RMGR
+  ContentType             : Application
+  Logo                    : None
+
+TitleInfo:
+  Category                : Application
+  UniqueId                : 0xF8E5B
+
+Option:
+  UseOnSD                 : true
+  FreeProductCode         : true
+  MediaFootPadding        : false
+  EnableCrypt             : false
+  EnableCompress          : true
+
+AccessControlInfo:
+  CoreVersion             : 2
+  DescVersion             : 2
+  ReleaseKernelMajor      : "02"
+  ReleaseKernelMinor      : "33"
+  UseExtSaveData          : false
+  FileSystemAccess:
+   - DirectSdmc
+  IdealProcessor          : 0
+  AffinityMask            : 1
+  Priority                : 16
+  MaxCpu                  : 0x9E
+  MemoryType              : Application
+  SystemMode              : 64MB
+  CpuSpeed                : 268MHz
+  EnableL2Cache           : false
+  CanWriteSharedPage      : true
+  CanUsePrivilegedPriority: false
+  CanUseNonAlphabetAndNumber: true
+  PermitMainFunctionArgument: true
+  CanShareDeviceMemory    : true
+  RunnableOnSleep         : false
+  SpecialMemoryArrange    : true
+  ResourceLimitCategory   : Application
+  ServiceAccessControl:
+   - APT:U
+   - ac:u
+   - cfg:u
+   - fs:USER
+   - gsp::Gpu
+   - gsp::Lcd
+   - hid:USER
+   - http:C
+   - ir:rst
+   - ir:u
+   - ir:USER
+   - ptm:u
+   - soc:U
+   - ssl:C
+
+SystemControlInfo:
+  SaveDataSize            : 0KB
+  RemasterVersion         : 0
+  StackSize               : 0x40000
