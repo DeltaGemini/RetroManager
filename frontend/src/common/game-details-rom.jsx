@@ -33,7 +33,8 @@ function GDRomVersion({ system, game, notify, onReplaced }) {
     const [record, setRecord] = React.useState(null);
     const [editing, setEditing] = React.useState(null); // the version being typed
     const [replacing, setReplacing] = React.useState(null); // {file, version, progress, busy, error}
-    // A patch being applied (IPS, UPS, BPS, xdelta): {file, as: new | replace, name, version, busy, error}
+    // A patch being applied (IPS, UPS, BPS, xdelta): {file, as: new | replace, name, version, busy, error,
+    // and for a .cue disc: tracks (its track files' names, once fetched) and track (the one patched)}
     const [patching, setPatching] = React.useState(null);
     // What RetroAchievements made of the file just put in (gdAchievementsSaid), shown until the game changes
     const [raSaid, setRaSaid] = React.useState('');
@@ -44,7 +45,7 @@ function GDRomVersion({ system, game, notify, onReplaced }) {
         try {
             const upload = await RMUpload.send(file, { key: `patch|${file.name}|${file.size}|${file.lastModified}`, giveUpAfter: 6 });
             const d = await RM.sendJson(`/api/systems/${encodeURIComponent(system)}/patch-rom`, 'POST',
-                { rom, upload, as: patching.as, name: patching.name, version: patching.version });
+                { rom, upload, as: patching.as, name: patching.name, version: patching.version, ...(patching.track ? { track: patching.track } : {}) });
             if (!d.success) throw new Error(d.error);
             setPatching(null);
             if (patching.as === 'new') {
@@ -91,6 +92,17 @@ function GDRomVersion({ system, game, notify, onReplaced }) {
     };
     if (!record) return null;
     const ext = rom.includes('.') ? rom.slice(rom.lastIndexOf('.')) : '';
+    const isCue = ext.toLowerCase() === '.cue';
+    const startPatching = () => {
+        setPatching({ file: null, as: 'new', name: '', version: '' });
+        if (!isCue) return;
+        // A disc's patch goes on one of its track files: the first (the data track) unless another is chosen
+        fetch(`${GD_API}/api/systems/${encodeURIComponent(system)}/rom-files?${new URLSearchParams({ rom })}`).then(r => r.json())
+            .then(d => {
+                const tracks = (d.files || []).map(f => f.name).filter(n => !/\.cue$/i.test(n));
+                setPatching(p => p && ({ ...p, tracks, track: p.track || tracks[0] || '' }));
+            }).catch(() => setPatching(p => p && ({ ...p, tracks: [], error: "The disc's track files couldn't be listed" })));
+    };
     const newExt = replacing?.file && replacing.file.name.includes('.') ? replacing.file.name.slice(replacing.file.name.lastIndexOf('.')).toLowerCase() : ext.toLowerCase();
     const keptName = newExt === ext.toLowerCase() ? rom.split('/').pop() : rom.split('/').pop().replace(/\.[^.]+$/, newExt);
     return (
@@ -114,13 +126,13 @@ function GDRomVersion({ system, game, notify, onReplaced }) {
                     {record.history.map((h, i) => <div key={i}>{h.version || 'no version noted'}, {h.then_patched_with ? `patched with ${h.then_patched_with}` : 'replaced'} {new Date(h.at * 1000).toLocaleDateString()} (kept in Tools › Storage)</div>)}
                 </dd></>}
             </dl>
-            {/* (not a disc and its tracks: those are several files) */}
-            {!['.cue', '.m3u', '.gdi', '.ccd', '.toc', '.mds'].includes(ext.toLowerCase()) && <div className="admin-only" style={{marginTop: 8}}>
+            {/* (not a disc and its tracks, which are several files: a .cue disc takes a patch on one of its tracks, though) */}
+            {(isCue || !['.m3u', '.gdi', '.ccd', '.toc', '.mds'].includes(ext.toLowerCase())) && <div className="admin-only" style={{marginTop: 8}}>
                 {!replacing && !patching ? (
                     <div className="gd-row">
-                        <button className="gd-btn small" onClick={() => setReplacing({ file: null, version: record.version || '' })}>Replace with an updated ROM…</button>
-                        {!['.zip', '.7z'].includes(ext.toLowerCase()) && <button className="gd-btn small" onClick={() => setPatching({ file: null, as: 'new', name: '', version: '' })}
-                            title="Apply an IPS, UPS, BPS or xdelta patch (a ROM hack, a translation) to this ROM">Apply a patch…</button>}
+                        {!isCue && <button className="gd-btn small" onClick={() => setReplacing({ file: null, version: record.version || '' })}>Replace with an updated ROM…</button>}
+                        {!['.zip', '.7z'].includes(ext.toLowerCase()) && <button className="gd-btn small" onClick={startPatching}
+                            title={`Apply an IPS, UPS, BPS or xdelta patch (a ROM hack, a translation) to this ${isCue ? 'disc' : 'ROM'}`}>Apply a patch…</button>}
                     </div>
                 ) : patching ? (
                     <div className="gd-replace">
@@ -129,9 +141,14 @@ function GDRomVersion({ system, game, notify, onReplaced }) {
                                 const file = e.target.files[0] || null;
                                 setPatching(p => ({ ...p, file, name: p.name || (file ? file.name.replace(/\.[^.]+$/, '') : '') }));
                             }} /></label>
+                        {isCue && <label className="gd-row"><span>Track</span>
+                            {patching.tracks ? <select className="gd-input" value={patching.track || ''} disabled={patching.busy || !patching.tracks.length}
+                                onChange={e => setPatching(p => ({ ...p, track: e.target.value }))}>
+                                {patching.tracks.map(n => <option key={n} value={n}>{n}</option>)}
+                            </select> : <span className="gd-note">Listing the disc's tracks…</span>}</label>}
                         <div className="gd-row" role="radiogroup" aria-label="Where the patched ROM goes">
                             <label><input type="radio" name="gd-patch-as" checked={patching.as === 'new'} disabled={patching.busy} onChange={() => setPatching(p => ({ ...p, as: 'new' }))} /> As a new game beside this one</label>
-                            <label><input type="radio" name="gd-patch-as" checked={patching.as === 'replace'} disabled={patching.busy} onChange={() => setPatching(p => ({ ...p, as: 'replace', version: p.version || record.version || '' }))} /> In place of this ROM</label>
+                            <label><input type="radio" name="gd-patch-as" checked={patching.as === 'replace'} disabled={patching.busy} onChange={() => setPatching(p => ({ ...p, as: 'replace', version: p.version || record.version || '' }))} /> {isCue ? 'In place of this track' : 'In place of this ROM'}</label>
                         </div>
                         {patching.as === 'new' && <label className="gd-row"><span>Its name</span>
                             <input className="gd-input" style={{flex: '1 1 160px', minWidth: 0}} value={patching.name} disabled={patching.busy} placeholder="Pokémon Emerald Crest"
@@ -139,14 +156,18 @@ function GDRomVersion({ system, game, notify, onReplaced }) {
                         <label className="gd-row"><span>Its version</span>
                             <input className="gd-input" style={{width: 160}} value={patching.version} maxLength={60} disabled={patching.busy} placeholder="1.0, v2…"
                                 onChange={e => setPatching(p => ({ ...p, version: e.target.value }))} /></label>
-                        <div className="gd-note">{patching.as === 'new'
+                        <div className="gd-note">{isCue ? (patching.as === 'new'
+                            ? 'This game stays as it is; the whole disc is copied beside it under the new name, with the patched track, to fill in like any game.'
+                            : 'The patched track takes this one’s name, so the game’s saves and pictures keep working; the track it has now is kept in Tools › Storage.')
+                            : (patching.as === 'new'
                             ? 'This game stays as it is; the patched ROM is added beside it, to fill in like any game.'
-                            : 'The patched ROM takes this one’s name, so its saves and pictures keep working; the ROM it has now is kept in Tools › Storage.'}
-                            {' '}UPS and BPS patches are checked against the ROM they're for; IPS patches can't be.</div>
+                            : 'The patched ROM takes this one’s name, so its saves and pictures keep working; the ROM it has now is kept in Tools › Storage.')}
+                            {isCue && ' Most disc translations patch the first track (the data track).'}
+                            {' '}UPS, BPS and most xdelta patches are checked against the file they're for; IPS patches can't be.</div>
                         {patching.busy && <div className="gd-note">Patching…</div>}
                         {patching.error && <div className="gd-note" style={{color: 'var(--accent-pink)'}}>{patching.error}</div>}
                         <div className="gd-row">
-                            <button className="gd-btn small" disabled={!patching.file || patching.busy || (patching.as === 'new' && !patching.name.trim())} onClick={patch}>Apply the patch</button>
+                            <button className="gd-btn small" disabled={!patching.file || patching.busy || (patching.as === 'new' && !patching.name.trim()) || (isCue && !patching.track)} onClick={patch}>Apply the patch</button>
                             <button className="gd-linkbutton" disabled={patching.busy} onClick={() => setPatching(null)}>Cancel</button>
                         </div>
                     </div>
