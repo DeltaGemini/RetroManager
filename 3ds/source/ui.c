@@ -120,7 +120,7 @@ static int ask_text(const char *hint, const char *initial, char *out, size_t siz
 
 /* ================= a list on the bottom screen ================= */
 
-enum { LIST_CHOSEN, LIST_BACK, LIST_KEY };
+enum { LIST_CHOSEN, LIST_BACK, LIST_KEY, LIST_QUIT /* the system is closing the app (HOME menu) */ };
 
 #define ROW_H 26
 #define LIST_Y 28
@@ -173,7 +173,7 @@ static int list_run(ListView *v, ListPos *p, u32 *key) {
         list_clamp(v, p);
         if (in.down & KEY_A && v->count) chosen = p->sel;
 
-        if (!gfx_begin()) return LIST_BACK;
+        if (!gfx_begin()) return LIST_QUIT;
         gfx_top();
         if (v->top) v->top(v->ctx, v->count ? p->sel : -1);
         gfx_bottom();
@@ -270,7 +270,7 @@ static void draw_game_top(const Game *g, const Details *d, int may_load, const c
         if (line[0]) { gfx_text(180, y, 0.5f, C_DIM, line, 212); y += 18; }
         line[0] = 0;
         if (d->genre && d->genre[0]) str_cat(line, sizeof line, d->genre);
-        if (d->players && d->players[0]) { if (line[0]) str_cat(line, sizeof line, " \xC2\xB7 "); str_cat(line, sizeof line, d->players); str_cat(line, sizeof line, " players"); }
+        if (d->players && d->players[0]) { if (line[0]) str_cat(line, sizeof line, " \xC2\xB7 "); str_cat(line, sizeof line, d->players); str_cat(line, sizeof line, strcmp(d->players, "1") ? " players" : " player"); }
         if (line[0]) { gfx_text(180, y, 0.5f, C_DIM, line, 212); y += 18; }
         if (d->desc && d->desc[0]) gfx_paragraph(180, y + 4, 212, 0.45f, C_TEXT, d->desc, (int)((232 - y - 4) / 15));
     }
@@ -466,7 +466,7 @@ static void games_screen(const char *title, GameList *list) {
                        .hint = "A: open  X: search  Y: favourite  B: back", .keys = KEY_X | KEY_Y };
         u32 key = 0;
         int r = list_run(&v, &pos, &key);
-        if (r == LIST_BACK) break;
+        if (r == LIST_BACK || r == LIST_QUIT) break;
         if (r == LIST_CHOSEN) { game_screen(&list->games[c.shown[pos.sel]]); continue; }
         if (key & KEY_X) {
             char text[64];
@@ -634,6 +634,7 @@ static void home_screen(void) {
             int r = list_run(&v, &pos, &key);
             if (r == LIST_KEY && (key & KEY_START)) { api_free_home(&c.home); return; }
             if (r == LIST_KEY) { reload = 1; break; }
+            if (r == LIST_QUIT) { api_free_home(&c.home); return; }
             if (r == LIST_BACK) continue;
             if (pos.sel < c.home.count) games_screen(c.home.lists[pos.sel].name, &c.home.lists[pos.sel]);
             else if (pos.sel == c.home.count) systems_screen();
