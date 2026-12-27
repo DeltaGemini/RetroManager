@@ -2,6 +2,16 @@
 
 Each version's big changes, then the bugs found and fixed since the version before. A release's page on GitHub shows its section of this file (`.github/workflows/release.yml`), so a version is tagged only once its section is here.
 
+## Unreleased
+
+### Big changes
+
+1. **A Nintendo 3DS app** (`3ds/`, a `.3dsx` for the Homebrew Launcher, built by CI): browse the library on the 3DS's two screens (cover and details on top, a touch list below): Continue playing, Recently added, Playing, Backlog, Favourites and collections, then every system. Search a list, mark favourites and play status, and **fetch** a game to the SD card (`roms/<system>/`, as the phone app does into RetroArch's folder), carrying on from where a cut-off download got to. It never overwrites a different file and never touches saves. It works over plain `http` on your own network, and with login on it signs in as a profile. See `3ds/README.md`.
+
+### Small changes
+
+- `/api/thumb/<height>/...` takes `?fmt=jpg` (a JPEG, for clients that can't read WebP), and `/api/systems/<system>/games` takes `?brief=1` (just what a list shows, a fraction of the size).
+
 ## 2.10.0 (27 December 2026)
 
 ### Big changes

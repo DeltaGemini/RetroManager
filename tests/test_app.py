@@ -493,3 +493,25 @@ def test_retroarch_cfg_is_read_into_plain_choices(client):
     assert read("not a config")["found"] is False
     # Reading changes nothing unless asked
     assert client.get("/api/setup").get_json()["saves"]["location"] == "folders"
+
+
+def test_thumb_can_be_a_jpeg_and_games_can_be_brief(client, root):
+    """The 3DS app can't read WebP and wants short lists (3ds/)."""
+    import shutil
+
+    from PIL import Image
+
+    from backend.routes.views import THUMB_DIR
+    box = root / "media" / "snes" / "box2d"
+    box.mkdir(parents=True, exist_ok=True)
+    Image.new("RGBA", (300, 400), (200, 30, 30, 128)).save(box / "Game One (USA).png")
+    jpg = client.get("/api/thumb/160/snes/box2d/Game One (USA).png?fmt=jpg")
+    assert jpg.status_code == 200 and jpg.mimetype == "image/jpeg" and jpg.data[:2] == b"\xff\xd8"
+    assert Image.open(__import__("io").BytesIO(jpg.data)).height == 160
+    assert client.get("/api/thumb/160/snes/box2d/Game One (USA).png").mimetype == "image/webp"
+    brief = client.get("/api/systems/snes/games?brief=1").get_json()["games"]
+    full = client.get("/api/systems/snes/games").get_json()["games"]
+    assert len(brief) == len(full) and set(brief[0]) < set(full[0]) and {"path", "name", "favorite", "rom_exists"} <= set(brief[0])
+    # (other tests measure the thumbnail folder and the media: leave both as they were)
+    shutil.rmtree(box)
+    shutil.rmtree(THUMB_DIR, ignore_errors=True)

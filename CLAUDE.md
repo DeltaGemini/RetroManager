@@ -8,6 +8,8 @@ Android phone app (android/). Repo is PUBLIC: no personal data, ever.
 - frontend/*.html + frontend/common/: pages. Themes = entry in frontend/common/theme.js +
   html:root[data-palette] block in header.css (+ optional style in backend/logo_tiles.py).
   GameManager copies themes: keep both in step.
+- 3ds/: Nintendo 3DS homebrew app (C, devkitARM). source/core is portable C (JSON, API client, fetch), tested on the desktop by
+  tests/test_3ds_client.py; source/platform and ui.c are 3DS-only, built by CI (3ds/Makefile). Never writes saves or overwrites files.
 - android/: phone app. Decide.java logic tested by android/test.sh.
 
 ## Check your work

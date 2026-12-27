@@ -51,3 +51,10 @@ android/signing.env
 # The systems' logos for the "Logos" system pictures: brands' marks, from HVR88's
 # Monochrome Gaming Logos; fetched by tools/fetch_system_logos.py, not passed on
 frontend/logos/*.svg
+
+# The 3DS app: what its Makefile builds
+3ds/build/
+3ds/*.elf
+3ds/*.3dsx
+3ds/*.smdh
+3ds/*.cia
