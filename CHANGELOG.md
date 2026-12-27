@@ -2,6 +2,12 @@
 
 Each version's big changes, then the bugs found and fixed since the version before. A release's page on GitHub shows its section of this file (`.github/workflows/release.yml`), so a version is tagged only once its section is here.
 
+## Unreleased
+
+### Bugs fixed
+
+- **Pop-up messages unreadable in some themes**: the message after an action (such as Apply a patch) was white text on an accent colour, which was unreadable in Vaporwave and weak in several other themes. It now uses the theme's own panel and text colours, with a coloured stripe for success, error or info.
+
 ## 2.9.0 (27 December 2026)
 
 ### Big changes
