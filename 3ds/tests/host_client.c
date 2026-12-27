@@ -40,6 +40,16 @@ static void units(void) {
     CHECK(normalise_server(out, sizeof out, " 192.168.1.10:5000/ ") && !strcmp(out, "http://192.168.1.10:5000"));
     CHECK(normalise_server(out, sizeof out, "http://nas.local") && !strcmp(out, "http://nas.local"));
     CHECK(!normalise_server(out, sizeof out, "https://nas.local") && !normalise_server(out, sizeof out, "  ") && !normalise_server(out, sizeof out, "http://"));
+    path_parent(out, sizeof out, "sdmc:/roms/nds");
+    CHECK(!strcmp(out, "sdmc:/roms"));
+    path_parent(out, sizeof out, "sdmc:/roms/");
+    CHECK(!strcmp(out, "sdmc:/"));
+    path_parent(out, sizeof out, "sdmc:/");
+    CHECK(!strcmp(out, "sdmc:/"));
+    path_join(out, sizeof out, "sdmc:/", "roms");
+    CHECK(!strcmp(out, "sdmc:/roms"));
+    path_join(out, sizeof out, "sdmc:/roms", "nds");
+    CHECK(!strcmp(out, "sdmc:/roms/nds"));
     CHECK(contains_nocase("Super Mario Land", "mario") && !contains_nocase("Zelda", "mario") && contains_nocase("x", ""));
     format_size(out, sizeof out, 1536);
     CHECK(!strcmp(out, "1.5 KB"));
@@ -67,10 +77,11 @@ int main(int argc, char **argv) {
     CHECK(!config_load(&cfg, path) && !strcmp(cfg.roms_root, "sdmc:/roms"));
     strcpy(cfg.server, argv[1]);
     strcpy(cfg.cookie, "rm_profile=abc");
+    strcpy(cfg.saves_root, "sdmc:/roms/nds/saves");
     CHECK(config_save(&cfg, path) == 0 && config_save(&cfg, path) == 0);
     Config again;
     config_defaults(&again);
-    CHECK(config_load(&again, path) && !strcmp(again.server, argv[1]) && !strcmp(again.cookie, "rm_profile=abc"));
+    CHECK(config_load(&again, path) && !strcmp(again.server, argv[1]) && !strcmp(again.cookie, "rm_profile=abc") && !strcmp(again.saves_root, "sdmc:/roms/nds/saves"));
 
     Api api;
     api_init(&api, argv[1], "");

@@ -2,6 +2,7 @@
 #include "ui.h"
 
 #include <3ds.h>
+#include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -527,6 +528,89 @@ static void systems_screen(void) {
     api_free_systems(c.systems);
 }
 
+
+/* ================= choosing a folder on the SD card ================= */
+
+#define MAX_DIRS 512
+
+typedef struct {
+    char path[256];
+    char *names[MAX_DIRS];   /* [0] is ".." */
+    int count;
+} Browser;
+
+static int cmp_names(const void *a, const void *b) { return compare_nocase(*(char *const *)a, *(char *const *)b); }
+
+static void browser_load(Browser *b, const char *path) {
+    for (int i = 0; i < b->count; i++) free(b->names[i]);
+    b->count = 0;
+    str_copy(b->path, sizeof b->path, path);
+    b->names[b->count++] = strdup("..");
+    DIR *d = opendir(b->path);
+    if (!d) return;
+    struct dirent *e;
+    while ((e = readdir(d)) && b->count < MAX_DIRS) {
+        if (e->d_name[0] == '.') continue;
+        char full[512];
+        struct stat st;
+        path_join(full, sizeof full, b->path, e->d_name);
+        if (stat(full, &st) || !S_ISDIR(st.st_mode)) continue;
+        b->names[b->count++] = strdup(e->d_name);
+    }
+    closedir(d);
+    qsort(b->names + 1, (size_t)b->count - 1, sizeof *b->names, cmp_names);
+}
+
+static void browser_row(void *ctx, int i, char *label, size_t ls, char *note, size_t ns) {
+    Browser *b = ctx;
+    if (i == 0) { str_copy(label, ls, ".. (up)"); note[0] = 0; return; }
+    snprintf(label, ls, "%s/", b->names[i]);
+    note[0] = 0;
+    (void)ns;
+}
+
+static void browser_top(void *ctx, int i) {
+    Browser *b = ctx;
+    (void)i;
+    header("Choose a folder", NULL);
+    gfx_text(16, 40, 0.5f, C_DIM, "You are in", TOP_W - 32);
+    gfx_paragraph(16, 62, TOP_W - 32, 0.6f, C_TEXT, b->path, 3);
+    gfx_text(16, 130, 0.5f, C_DIM, "A: open a folder   X: use this folder", TOP_W - 32);
+    gfx_text(16, 152, 0.5f, C_DIM, "B: cancel (no change)", TOP_W - 32);
+}
+
+/* Browse the SD card from `start`. Returns 1 and the folder in `out` when one is chosen with X. */
+static int browse_folder(const char *title, const char *start, char *out, size_t out_size) {
+    Browser b = { 0 };
+    char path[256];
+    struct stat st;
+    str_copy(path, sizeof path, start);
+    while (path[0] && (stat(path, &st) || !S_ISDIR(st.st_mode))) {   /* a folder that isn't there yet: the nearest one that is */
+        char up[256];
+        path_parent(up, sizeof up, path);
+        if (!strcmp(up, path)) break;
+        str_copy(path, sizeof path, up);
+    }
+    if (!path[0]) str_copy(path, sizeof path, "sdmc:/");
+    browser_load(&b, path);
+    ListPos pos = { 0 };
+    int chosen = 0;
+    for (;;) {
+        ListView v = { .title = title, .count = b.count, .row = browser_row, .top = browser_top, .ctx = &b, .hint = "A: open  X: use this folder  B: cancel", .keys = KEY_X };
+        u32 key = 0;
+        int r = list_run(&v, &pos, &key);
+        if (r == LIST_BACK || r == LIST_QUIT) break;
+        if (r == LIST_KEY) { str_copy(out, out_size, b.path); chosen = 1; break; }
+        char next[512];
+        if (pos.sel == 0) path_parent(next, sizeof next, b.path);
+        else path_join(next, sizeof next, b.path, b.names[pos.sel]);
+        browser_load(&b, next);
+        pos.sel = pos.top = 0;
+    }
+    for (int i = 0; i < b.count; i++) free(b.names[i]);
+    return chosen;
+}
+
 /* ================= settings ================= */
 
 static void settings_row(void *ctx, int i, char *label, size_t ls, char *note, size_t ns) {
@@ -536,7 +620,8 @@ static void settings_row(void *ctx, int i, char *label, size_t ls, char *note, s
     switch (i) {
     case 0: snprintf(label, ls, "Server: %s", cfg.server); break;
     case 1: snprintf(label, ls, "Signed in: %s", who[0] ? who : (cfg.cookie[0] ? "yes" : "no")); break;
-    case 2: snprintf(label, ls, "Games go to: %s", cfg.roms_root); break;
+    case 2: snprintf(label, ls, "Games folder: %s", cfg.roms_root); break;
+    case 3: snprintf(label, ls, "Saves folder: %s", cfg.saves_root[0] ? cfg.saves_root : "beside the games (saves/)"); break;
     default: snprintf(label, ls, "RetroManager 3DS %s", APP_VERSION); break;
     }
 }
@@ -561,22 +646,28 @@ static int choose_server(void) {
 }
 
 static void settings_screen(void) {
-    ListView v = { .title = "Settings", .count = 4, .row = settings_row, .top = plain_top, .hint = "A: change   B: back" };
+    ListView v = { .title = "Settings", .count = 5, .row = settings_row, .top = plain_top, .hint = "A: change   B: back" };
     ListPos pos = { 0 };
     u32 key;
     while (list_run(&v, &pos, &key) == LIST_CHOSEN) {
         if (pos.sel == 0) choose_server();
         else if (pos.sel == 1) sign_in_flow();
         else if (pos.sel == 2) {
-            char text[200];
-            if (ask_text("Folder for fetched games (a folder per system inside)", cfg.roms_root, text, sizeof text, 0) && text[0]) {
-                size_t n = strlen(text);
-                while (n > 1 && text[n - 1] == '/') text[--n] = 0;
-                str_copy(cfg.roms_root, sizeof cfg.roms_root, text);
+            char chosen[200];
+            if (browse_folder("Games folder", cfg.roms_root, chosen, sizeof chosen)) {
+                str_copy(cfg.roms_root, sizeof cfg.roms_root, chosen);
                 save_config();
+                message_box("Games folder", "Games are fetched into a folder per system inside it, e.g. nds/ and gba/, the way the server names them.", C_TEXT);
+            }
+        } else if (pos.sel == 3) {
+            char chosen[200];
+            if (browse_folder("Saves folder", cfg.saves_root[0] ? cfg.saves_root : cfg.roms_root, chosen, sizeof chosen)) {
+                str_copy(cfg.saves_root, sizeof cfg.saves_root, chosen);
+                save_config();
+                message_box("Saves folder", "Only remembered for now: this app doesn't read or write saves yet. Press X in the folder list to pick one. TWiLight Menu++ keeps DS saves in a saves/ folder beside the games, which is what 'beside the games' means.", C_TEXT);
             }
         } else {
-            message_box("About", "Browses a RetroManager library over your network and fetches games to the SD card. Saves are never touched: leave those to Syncthing (Cargo Shuttle).", C_TEXT);
+            message_box("About", "Browses a RetroManager library over your network and fetches games to the SD card. Saves are never touched for now: leave those to Syncthing (Cargo Shuttle).", C_TEXT);
         }
     }
 }
