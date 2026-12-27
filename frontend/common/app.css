@@ -779,20 +779,18 @@ html.col-dragging, html.col-dragging * { cursor: col-resize !important; user-sel
     z-index: 10000;
 }
 
-.notification.success {
-    background-color: var(--accent-orange);
-    color: white;
+/* Solid theme surface and text colour with the kind shown as a stripe: a fixed
+   text colour on an accent fill was unreadable on themes with light accents. */
+.notification {
+    background-color: var(--bg-modal, var(--bg-primary));
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    border-left: 5px solid var(--accent-blue);
 }
 
-.notification.error {
-    background-color: var(--accent-pink);
-    color: white;
-}
-
-.notification.info {
-    background-color: var(--accent-blue);
-    color: white;
-}
+.notification.success { border-left-color: var(--success, var(--accent-orange)); }
+.notification.error { border-left-color: var(--accent-pink); }
+.notification.info { border-left-color: var(--accent-blue); }
 
 @keyframes slideIn {
     from {
