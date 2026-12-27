@@ -114,7 +114,7 @@ jobs:
           sha256sum makerom
           chmod +x makerom
           cd ..
-          ./tools-3ds/makerom -f cia -o RetroManager3DS.cia -elf build/RetroManager3DS.elf -rsf 3ds/app.rsf -icon build/RetroManager3DS.smdh -target t
+          ./tools-3ds/makerom -f cia -o RetroManager3DS.cia -elf build/RetroManager3DS.elf -rsf 3ds/app.rsf -icon build/RetroManager3DS.smdh -exefslogo -target t
           ls -l RetroManager3DS.cia
       - uses: actions/upload-artifact@v7
         with:
