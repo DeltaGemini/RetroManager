@@ -205,6 +205,15 @@ def _vcdiff_number(r: _Reader) -> int:
     raise PatchError("The patch file is damaged")
 
 
+# The largest result xdelta3 may write (a small patch can ask for any size)
+XDELTA_OUTPUT_LIMIT = 1024 * 1024 * 1024
+
+
+def _limit_output():
+    import resource
+    resource.setrlimit(resource.RLIMIT_FSIZE, (XDELTA_OUTPUT_LIMIT, XDELTA_OUTPUT_LIMIT))
+
+
 def _xdelta(rom: bytes, patch: bytes) -> bytes:
     program = shutil.which('xdelta3')
     if not program:
@@ -216,10 +225,13 @@ def _xdelta(rom: bytes, patch: bytes) -> bytes:
         delta.write_bytes(patch)
         try:
             done = subprocess.run([program, '-d', '-f', '-s', str(source), str(delta), str(out)],
-                                  capture_output=True, timeout=XDELTA_TIMEOUT)
+                                  capture_output=True, timeout=XDELTA_TIMEOUT, stdin=subprocess.DEVNULL,
+                                  preexec_fn=_limit_output)
         except subprocess.TimeoutExpired:
             raise PatchError("The patch took too long to apply")
         if done.returncode != 0:
+            if out.exists() and out.stat().st_size >= XDELTA_OUTPUT_LIMIT:
+                raise PatchError("The patched file would be too large")
             said = done.stderr.decode('utf-8', 'replace').strip()
             if 'checksum mismatch' in said or 'source file too short' in said or 'source too short' in said:
                 raise _WrongRom(made_for)

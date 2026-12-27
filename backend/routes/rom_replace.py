@@ -206,7 +206,10 @@ def _patch_rom(system_name, data):
         tracks = [f for f in _disc_files(system_name, rom) if f.suffix.lower() != '.cue']
         if not tracks:
             return jsonify(success=False, error="This disc's track files aren't there"), 400
-        patched_file = next((f for f in tracks if f.name == (data.get("track") or tracks[0].name)), None)
+        root = _system_path_or_none(system_name).resolve()
+        # (a .cue can name any path: only files inside the system's folder are patched)
+        tracks = [f for f in tracks if f.resolve().is_relative_to(root)]
+        patched_file = next((f for f in tracks if f.name == (data.get("track") or (tracks[0].name if tracks else None))), None)
         if not patched_file:
             return jsonify(success=False, error="That isn't one of this disc's track files"), 400
     elif path.suffix.lower() in _SEVERAL_FILES or path.suffix.lower() in ('.zip', '.7z'):
