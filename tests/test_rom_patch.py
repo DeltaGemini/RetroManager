@@ -1,6 +1,9 @@
-"""ROM patches (IPS, UPS, BPS): applied, checked against their checksums, and put in place of a game's
+"""ROM patches (IPS, UPS, BPS, xdelta): applied, checked against their checksums, and put in place of a game's
 ROM or beside it as a new game. The patches are made here, to each format's rules."""
 
+import random
+import shutil
+import subprocess
 import zlib
 
 import pytest
@@ -163,3 +166,66 @@ def test_the_uploaded_patch_is_gone_once_tried(client, root):
     assert not refused["success"] and "Wrong.bps" not in pending()                  # refused: not left among the uploads
     done = client.post("/api/systems/gba/patch-rom", json={"rom": "Tidy Game.gba", "upload": _upload(client, "Right.ips", ips([(0, b"T")])), "as": "new", "name": "Tidy Hack"}).get_json()
     assert done["success"] and "Right.ips" not in pending()
+
+
+# xdelta patches: made with the xdelta3 program itself, as translators make them
+needs_xdelta3 = pytest.mark.skipif(not shutil.which('xdelta3'), reason='xdelta3 is not installed')
+
+
+def xdelta(tmp_path, source, target, *options, source_name='Base Game (USA).nds'):
+    (tmp_path / source_name).write_bytes(source)
+    (tmp_path / 'target').write_bytes(target)
+    subprocess.run(['xdelta3', '-e', '-f', *options, '-s', str(tmp_path / source_name), str(tmp_path / 'target'), str(tmp_path / 'patch')], check=True)
+    return (tmp_path / 'patch').read_bytes()
+
+
+BIG = bytes(random.Random(7).randbytes(3 * 1024 * 1024))     # several of xdelta3's windows' worth
+
+
+@needs_xdelta3
+@pytest.mark.parametrize('options', [(), ('-S', 'djw'), ('-S', 'lzma'), ('-9',)])
+def test_xdelta_is_applied_and_checked(tmp_path, options):
+    target = BIG[:1000] + b'TRANSLATED' * 50 + BIG[1500:] + b'EXTRA'
+    patched, notes = apply_patch(BIG, xdelta(tmp_path, BIG, target, *options))
+    assert patched == target and notes[0] == 'xdelta patch' and any('checked' in n for n in notes)
+
+
+@needs_xdelta3
+def test_xdelta_for_another_rom_is_refused_naming_the_rom_it_was_made_from(tmp_path):
+    patch = xdelta(tmp_path, BIG, BIG[:2000] + b'NEW' + BIG[2003:])
+    other = BIG[:5000] + b'?' + BIG[5001:]
+    with pytest.raises(PatchError, match=r'different ROM.*Base Game \(USA\)\.nds'):
+        apply_patch(other, patch)
+    with pytest.raises(PatchError, match='different ROM'):          # a trimmed copy too
+        apply_patch(BIG[:len(BIG) // 2], patch)
+
+
+@needs_xdelta3
+def test_xdelta_without_checksums_says_so(tmp_path):
+    target = BIG[:10] + b'HACK' + BIG[14:]
+    patched, notes = apply_patch(BIG, xdelta(tmp_path, BIG, target, '-n'))
+    assert patched == target and any('no checksums' in n for n in notes)
+
+
+@needs_xdelta3
+def test_an_snes_rom_with_a_copier_header_takes_an_xdelta_patch_too(tmp_path):
+    target = BIG[:500] + b'!' + BIG[501:]
+    patched, notes = apply_patch(b'\0' * 512 + BIG, xdelta(tmp_path, BIG, target))
+    assert patched == target and any('header' in n for n in notes)
+
+
+def test_xdelta_without_the_program_says_so(monkeypatch):
+    monkeypatch.setattr(shutil, 'which', lambda name: None)
+    with pytest.raises(PatchError, match='xdelta3 program'):
+        apply_patch(ROM, b'\xd6\xc3\xc4\x00\x00\x00')
+
+
+@needs_xdelta3
+def test_an_xdelta_translation_makes_a_new_game(client, root, tmp_path):
+    (root / "roms" / "gba" / "Base Game.gba").write_bytes(BIG)
+    translated = BIG[:4096] + 'ようこそ'.encode() * 100 + BIG[5296:]
+    made = client.post("/api/systems/gba/patch-rom", json={"rom": "Base Game.gba", "upload": _upload(client, "Base Game English.xdelta", xdelta(tmp_path, BIG, translated)),
+                                                          "as": "new", "name": "Base Game (English)"}).get_json()
+    assert made["success"] and made["rom"] == "Base Game (English).gba", made
+    assert (root / "roms" / "gba" / "Base Game (English).gba").read_bytes() == translated
+    assert made["patched_from"] == {"rom": "Base Game.gba", "patch": "Base Game English.xdelta"}

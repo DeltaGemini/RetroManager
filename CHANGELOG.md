@@ -2,6 +2,14 @@
 
 Each version's big changes, then the bugs found and fixed since the version before. A release's page on GitHub shows its section of this file (`.github/workflows/release.yml`), so a version is tagged only once its section is here.
 
+## Unreleased
+
+(Renamed to the version, with its date, when it's released.)
+
+### Big changes
+
+1. **xdelta patches**: **Apply a patch…** takes xdelta patches (`.xdelta`, `.vcdiff`), the way most DS and disc fan translations come, as well as IPS, UPS and BPS. The result is checked against the patch's checksums, so a patch for another ROM (another region or revision, or a trimmed DS ROM) is refused, naming the file it was made from. The image has the `xdelta3` program, which applies them.
+
 ## 2.8.1 (23 December 2026)
 
 ### Under the hood

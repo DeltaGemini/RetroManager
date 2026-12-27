@@ -40,7 +40,8 @@ them.
 ## Built on
 
 Python with Flask and Werkzeug (BSD), lxml (BSD), Requests (Apache
-2.0), Pillow (MIT-CMU) and Gunicorn (MIT). The Android app uses only Android's
+2.0), Pillow (MIT-CMU) and Gunicorn (MIT). The image has the xdelta3 program
+(Debian's package, GPL 2 or later), run to apply xdelta patches. The Android app uses only Android's
 own libraries.
 
 ## Services it can ask

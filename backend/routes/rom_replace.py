@@ -9,7 +9,7 @@ file is kept in DATA_PATH/replaced-roms/<date-time>/<system>/ (Tools > Storage).
 
 /api/systems/<system>/rom-version   GET ?rom=: the version noted; PUT {rom, version}: note it
 /api/systems/<system>/replace-rom   POST {rom, upload (an /api/uploads id), version?}
-/api/systems/<system>/patch-rom     POST {rom, upload (an IPS, UPS or BPS patch), as: replace | new, name?, version?}
+/api/systems/<system>/patch-rom     POST {rom, upload (an IPS, UPS, BPS or xdelta patch), as: replace | new, name?, version?}
 """
 
 import hashlib

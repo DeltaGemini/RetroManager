@@ -1,17 +1,24 @@
 """
-Applying a ROM patch: IPS, UPS or BPS, the formats ROM hacks and translations come in.
+Applying a ROM patch: IPS, UPS, BPS or xdelta, the formats ROM hacks and translations come in.
 
 UPS and BPS patches carry the checksum (CRC32) of the ROM they're made for and of
 the result, so a patch for another ROM (another region, another revision) is
 refused, and the result is checked. IPS has no checksums: it's applied as it is.
+xdelta (VCDIFF, as xdelta3 makes it: most DS and disc translations) is applied by the
+xdelta3 program, which checks each piece of the result against the patch's checksum when
+the patch has them (xdelta3 adds them unless told not to); a mismatch means another ROM.
 An SNES ROM with the 512-byte header some dumps have is tried without it when the
 patch's checksum says it's for a ROM without one (most are).
 
     patched, notes = apply_patch(rom_bytes, patch_bytes)   # raises PatchError
 """
 
+import shutil
+import subprocess
+import tempfile
 import zlib
-from typing import List, Tuple
+from pathlib import Path
+from typing import List, Optional, Tuple
 
 
 class PatchError(Exception):
@@ -29,7 +36,9 @@ def kind_of(patch: bytes) -> str:
         return 'ups'
     if patch[:4] == b'BPS1':
         return 'bps'
-    raise PatchError("That isn't an IPS, UPS or BPS patch")
+    if patch[:4] == b'\xd6\xc3\xc4\x00':
+        return 'xdelta'
+    raise PatchError("That isn't an IPS, UPS, BPS or xdelta patch")
 
 
 class _Reader:
@@ -157,8 +166,65 @@ def _bps(rom: bytes, patch: bytes) -> bytes:
 
 
 class _WrongRom(PatchError):
-    def __init__(self):
-        super().__init__("This patch is for a different ROM (another region or revision, most likely): its checksum doesn't match this one")
+    def __init__(self, made_for: Optional[str] = None):
+        said = f" (it was made from {made_for})" if made_for else ""
+        super().__init__("This patch is for a different ROM (another region or revision, most likely, or a trimmed copy): "
+                         f"its checksum doesn't match this one{said}")
+
+
+# The longest xdelta3 is given (a 512 MB DS ROM takes well under a minute on a Raspberry Pi)
+XDELTA_TIMEOUT = 600
+
+
+def _xdelta_header(patch: bytes) -> Tuple[Optional[str], bool]:
+    """From a VCDIFF patch's header: the source file's name xdelta3 noted (if it did), and whether
+    its first window carries a checksum of the result (xdelta3's Adler-32, unless made with -n)."""
+    r = _Reader(patch, 4)
+    indicator = r.byte()
+    if indicator & 0x01:      # a secondary compressor's id
+        r.byte()
+    if indicator & 0x02:      # a code table of its own
+        r.bytes(_vcdiff_number(r))
+    source = None
+    if indicator & 0x04:      # the application header: xdelta3's "target//source/" names
+        parts = r.bytes(_vcdiff_number(r)).decode('utf-8', 'replace').split('/')
+        if len(parts) == 4 and parts[2]:
+            source = parts[2]
+    window = r.byte() if r.at < len(patch) else 0
+    return source, bool(window & 0x04)
+
+
+def _vcdiff_number(r: _Reader) -> int:
+    """VCDIFF's variable-length numbers (big-endian, 7 bits a byte, the top bit set on all but the last)."""
+    value = 0
+    for _ in range(10):
+        x = r.byte()
+        value = (value << 7) | (x & 0x7F)
+        if not x & 0x80:
+            return value
+    raise PatchError("The patch file is damaged")
+
+
+def _xdelta(rom: bytes, patch: bytes) -> bytes:
+    program = shutil.which('xdelta3')
+    if not program:
+        raise PatchError("xdelta patches need the xdelta3 program, which isn't installed where RetroManager runs")
+    made_for, _ = _xdelta_header(patch)
+    with tempfile.TemporaryDirectory(prefix='rm-xdelta-') as tmp:
+        source, delta, out = Path(tmp, 'rom'), Path(tmp, 'patch'), Path(tmp, 'out')
+        source.write_bytes(rom)
+        delta.write_bytes(patch)
+        try:
+            done = subprocess.run([program, '-d', '-f', '-s', str(source), str(delta), str(out)],
+                                  capture_output=True, timeout=XDELTA_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            raise PatchError("The patch took too long to apply")
+        if done.returncode != 0:
+            said = done.stderr.decode('utf-8', 'replace').strip()
+            if 'checksum mismatch' in said or 'source file too short' in said or 'source too short' in said:
+                raise _WrongRom(made_for)
+            raise PatchError(f"xdelta3 couldn't apply the patch ({said.splitlines()[-1] if said else 'no reason given'})")
+        return out.read_bytes()
 
 
 def apply_patch(rom: bytes, patch: bytes) -> Tuple[bytes, List[str]]:
@@ -168,10 +234,15 @@ def apply_patch(rom: bytes, patch: bytes) -> Tuple[bytes, List[str]]:
     if kind == 'ips':
         notes.append("IPS patches carry no checksums, so whether it suits this ROM can't be checked")
         return _ips(rom, patch), notes
-    patcher = _ups if kind == 'ups' else _bps
+    if kind == 'xdelta':
+        notes = ["xdelta patch"]
+        notes.append("the result checked against the patch's checksums" if _xdelta_header(patch)[1]
+                     else "this xdelta patch carries no checksums, so whether it suits this ROM can't be checked")
+    patcher = {'ups': _ups, 'bps': _bps, 'xdelta': _xdelta}[kind]
     try:
         result = patcher(rom, patch)
-        notes.append("the ROM and the result checked against the patch's checksums")
+        if kind != 'xdelta':
+            notes.append("the ROM and the result checked against the patch's checksums")
         return result, notes
     except _WrongRom:
         # An SNES dump with a 512-byte copier header: most patches are for the ROM without it

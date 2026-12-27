@@ -33,7 +33,7 @@ function GDRomVersion({ system, game, notify, onReplaced }) {
     const [record, setRecord] = React.useState(null);
     const [editing, setEditing] = React.useState(null); // the version being typed
     const [replacing, setReplacing] = React.useState(null); // {file, version, progress, busy, error}
-    // A patch being applied (IPS, UPS, BPS): {file, as: new | replace, name, version, busy, error}
+    // A patch being applied (IPS, UPS, BPS, xdelta): {file, as: new | replace, name, version, busy, error}
     const [patching, setPatching] = React.useState(null);
     // What RetroAchievements made of the file just put in (gdAchievementsSaid), shown until the game changes
     const [raSaid, setRaSaid] = React.useState('');
@@ -120,12 +120,12 @@ function GDRomVersion({ system, game, notify, onReplaced }) {
                     <div className="gd-row">
                         <button className="gd-btn small" onClick={() => setReplacing({ file: null, version: record.version || '' })}>Replace with an updated ROM…</button>
                         {!['.zip', '.7z'].includes(ext.toLowerCase()) && <button className="gd-btn small" onClick={() => setPatching({ file: null, as: 'new', name: '', version: '' })}
-                            title="Apply an IPS, UPS or BPS patch (a ROM hack, a translation) to this ROM">Apply a patch…</button>}
+                            title="Apply an IPS, UPS, BPS or xdelta patch (a ROM hack, a translation) to this ROM">Apply a patch…</button>}
                     </div>
                 ) : patching ? (
                     <div className="gd-replace">
                         <label className="gd-row"><span>Patch</span>
-                            <input type="file" accept=".ips,.ups,.bps" disabled={patching.busy} onChange={e => {
+                            <input type="file" accept=".ips,.ups,.bps,.xdelta,.xdelta3,.vcdiff,.delta" disabled={patching.busy} onChange={e => {
                                 const file = e.target.files[0] || null;
                                 setPatching(p => ({ ...p, file, name: p.name || (file ? file.name.replace(/\.[^.]+$/, '') : '') }));
                             }} /></label>
