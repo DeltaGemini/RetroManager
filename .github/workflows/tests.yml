@@ -83,3 +83,40 @@ jobs:
         with:
           name: RetroManager3DS
           path: 3ds/RetroManager3DS.3dsx
+      # kept for the .cia job below
+      - uses: actions/upload-artifact@v7
+        with:
+          name: RetroManager3DS-build
+          path: |
+            3ds/RetroManager3DS.elf
+            3ds/RetroManager3DS.smdh
+
+  # A .cia (installed with FBI) from that build, made with makerom from 3DSGuy/Project_CTR's releases
+  # (its checksum is in the log). Kept with the run.
+  cia-3ds:
+    runs-on: ubuntu-latest
+    needs: app-3ds
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: RetroManager3DS-build
+          path: build
+      - name: Build the .cia
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir tools-3ds && cd tools-3ds
+          tag=$(gh release list -R 3DSGuy/Project_CTR --limit 30 --json tagName --jq '[.[]|select(.tagName|startswith("makerom"))][0].tagName')
+          echo "makerom release: $tag"
+          gh release download "$tag" -R 3DSGuy/Project_CTR --pattern '*ubuntu_x86_64*'
+          unzip -o -q ./*.zip
+          sha256sum makerom
+          chmod +x makerom
+          cd ..
+          ./tools-3ds/makerom -f cia -o RetroManager3DS.cia -elf build/RetroManager3DS.elf -rsf 3ds/app.rsf -icon build/RetroManager3DS.smdh -target t
+          ls -l RetroManager3DS.cia
+      - uses: actions/upload-artifact@v7
+        with:
+          name: RetroManager3DS-cia
+          path: RetroManager3DS.cia
