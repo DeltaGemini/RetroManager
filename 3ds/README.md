@@ -35,7 +35,11 @@ Fetching never overwrites: a file already there at the right size is skipped, an
 | START | Quit (home screen) |
 | Hold B while fetching | Stop (what arrived is kept) |
 
-First start asks for the server's address (`192.168.1.10:5000`); **Settings** on the home screen changes it, signs in as another profile and sets the games folder. Settings are in `sdmc:/3ds/retromanager/config.ini`.
+First start asks for the server's address (`192.168.1.10:5000`); **Settings** on the home screen changes it, signs in as another profile and sets the **games folder** and the **saves folder**. Both are chosen by browsing the SD card (A opens a folder, X uses the one you are in, B cancels). Settings are in `sdmc:/3ds/retromanager/config.ini`.
+
+## Saves folder
+
+TWiLight Menu++ (nds-bootstrap) keeps a DS game's save as `saves/<rom name>.sav` in a `saves` folder beside the `.nds` files (so `sdmc:/roms/nds/saves/`); other systems it launches use `<rom name>.sav` (GBA, GB/GBC, NES) or `<rom name>.srm` (SNES, Genesis). The default, "beside the games", means `<games folder>/<system>/saves`. The setting is only stored for now: **the app doesn't read or write saves**.
 
 ## Building
 

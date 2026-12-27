@@ -7,6 +7,7 @@ typedef struct {
     char server[200];       /* http://host:port */
     char cookie[256];       /* the sign-in cookie, if the server has login on */
     char roms_root[200];    /* where fetched games go: <roms_root>/<system>/ */
+    char saves_root[200];   /* where saves live: empty = beside the games, in <roms_root>/<system>/saves (as TWiLight Menu++ keeps DS saves); else this one folder. Kept for save sync; nothing writes saves yet. */
 } Config;
 
 void config_defaults(Config *c);

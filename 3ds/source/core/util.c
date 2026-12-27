@@ -93,3 +93,22 @@ int compare_nocase(const char *a, const char *b) {
         if (d || !*a) return d;
     }
 }
+
+void path_parent(char *out, size_t out_size, const char *path) {
+    char tmp[512];
+    str_copy(tmp, sizeof tmp, path);
+    size_t n = strlen(tmp);
+    while (n > 1 && tmp[n - 1] == '/' && tmp[n - 2] != ':') tmp[--n] = 0;
+    if (n && tmp[n - 1] == '/' && (n == 1 || tmp[n - 2] == ':')) { str_copy(out, out_size, tmp); return; }   /* a root */
+    char *slash = strrchr(tmp, '/');
+    if (!slash) { str_copy(out, out_size, tmp); return; }
+    if (slash == tmp || slash[-1] == ':') slash[1] = 0;   /* "/x" -> "/", "sdmc:/x" -> "sdmc:/" */
+    else *slash = 0;
+    if (!strcmp(tmp, path)) { str_copy(out, out_size, path); return; }
+    str_copy(out, out_size, tmp);
+}
+
+void path_join(char *out, size_t out_size, const char *dir, const char *name) {
+    size_t n = strlen(dir);
+    snprintf(out, out_size, "%s%s%s", dir, n && dir[n - 1] == '/' ? "" : "/", name);
+}

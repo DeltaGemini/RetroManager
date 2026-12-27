@@ -10,6 +10,7 @@ Each version's big changes, then the bugs found and fixed since the version befo
 
 ### Small changes
 
+- **3DS app**: the games folder and a saves folder are chosen in Settings by browsing the SD card; closing the app from the HOME menu no longer hangs.
 - `/api/thumb/<height>/...` takes `?fmt=jpg` (a JPEG, for clients that can't read WebP), and `/api/systems/<system>/games` takes `?brief=1` (just what a list shows, a fraction of the size).
 
 ## 2.10.0 (27 December 2026)

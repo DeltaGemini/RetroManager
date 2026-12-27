@@ -26,4 +26,10 @@ int contains_nocase(const char *hay, const char *needle);
 /* Case-insensitive compare, for sorting names. */
 int compare_nocase(const char *a, const char *b);
 
+/* The folder holding `path` ("sdmc:/roms/nds" -> "sdmc:/roms", "sdmc:/roms" -> "sdmc:/"; the root stays itself). */
+void path_parent(char *out, size_t out_size, const char *path);
+
+/* dir + "/" + name, without doubling a slash ("sdmc:/" + "roms" -> "sdmc:/roms"). */
+void path_join(char *out, size_t out_size, const char *dir, const char *name);
+
 #endif
