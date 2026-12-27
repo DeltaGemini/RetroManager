@@ -435,6 +435,7 @@ function GameDetails({ system, systemLabel, game, path, seed, actions, notify, o
                         <GDSaves system={system} game={full} />
                         <GDSeries system={system} game={full} notify={report} />
                         <GDGamelist system={system} game={full} draft={draft} set={setField} notify={report} onMoved={newPath => changed({}, newPath)} />
+                        {full.rom_exists === false && <GDSection id="romfile" title="ROM file" summary="Missing: relink it to the renamed file"><GDRelink system={system} game={full} notify={report} onMoved={newPath => changed({}, newPath)} /></GDSection>}
                         {full.rom_exists !== false && <GDSection id="romfile" title="ROM file" summary="Version, checksums, replace"><GDRomFile system={system} game={full} notify={report} onMoved={newPath => changed({}, newPath)} onVersion={version => keep({ rom_version: version })} /></GDSection>}
                     </div>
                 )}

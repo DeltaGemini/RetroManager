@@ -276,3 +276,67 @@ function GDRomFile({ system, game, notify, onMoved, onVersion }) {
         </div>
     );
 }
+
+// A game whose ROM file is gone (renamed or moved outside RetroManager): choose the file it
+// became. The game keeps its details, pictures, saves, play status and collections; if the new
+// file already has an entry of its own, this game's details win (asked first when they differ).
+function GDRelink({ system, game, notify, onMoved }) {
+    const [open, setOpen] = React.useState(false);
+    const [find, setFind] = React.useState('');
+    const [list, setList] = React.useState(null); // {candidates, total}
+    const [chosen, setChosen] = React.useState('');
+    const [conflicts, setConflicts] = React.useState(null);
+    const [busy, setBusy] = React.useState(false);
+    const [error, setError] = React.useState('');
+    const rom = String(game.path).replace(/^(\.\/)+/, '');
+    React.useEffect(() => {
+        if (!open) return undefined;
+        let cancelled = false;
+        const timer = setTimeout(() => {
+            RM.getJson(`${GD_API}/api/systems/${encodeURIComponent(system)}/relink-candidates?${new URLSearchParams({ rom, q: find })}`)
+                .then(d => { if (!cancelled) setList(d && d.success ? d : { candidates: [], total: 0 }); });
+        }, find ? 250 : 0);
+        return () => { cancelled = true; clearTimeout(timer); };
+    }, [open, system, rom, find]);
+    const relink = async (confirm) => {
+        setBusy(true); setError('');
+        try {
+            const d = await RM.sendJson(`${GD_API}/api/systems/${encodeURIComponent(system)}/relink-game`, 'POST', { from: rom, to: chosen, confirm: !!confirm });
+            if (d.status === 409 && d.conflicts) { setConflicts(d.conflicts); return; }
+            if (!d.success) throw new Error(d.error);
+            const problems = d.errors || [];
+            notify && notify(`Relinked to ${chosen.split('/').pop()}${d.merged ? ' (its other entry was folded in)' : ''}${d.renamed_saves ? `, ${d.renamed_saves} save file${d.renamed_saves === 1 ? '' : 's'} renamed` : ''}.${problems.length ? ` ${problems.join('; ')}` : ''}`, problems.length ? 'info' : 'success');
+            onMoved && onMoved(`./${d.rom}`);
+        } catch (e) { setError(e.message); } finally { setBusy(false); }
+    };
+    return (
+        <div className="gd-romfile">
+            <p className="gd-note">The file <span className="gd-mono">{rom}</span> is gone, renamed or moved outside RetroManager.</p>
+            {!open ? <div className="admin-only"><button className="gd-btn small" onClick={() => setOpen(true)}>Relink to…</button></div> : (
+                <div className="gd-replace admin-only">
+                    <input className="gd-input" value={find} autoFocus placeholder="Find the file by name" aria-label="Find the renamed file" onChange={e => setFind(e.target.value)} />
+                    {!list ? <div className="gd-note">Looking...</div> : !list.candidates.length ? <div className="gd-note">No file matches.</div> : (
+                        <div role="radiogroup" aria-label="The renamed file" style={{maxHeight: 240, overflowY: 'auto'}}>
+                            {list.candidates.map(c => (
+                                <label key={c.path} className="gd-row">
+                                    <input type="radio" name="gd-relink" checked={chosen === c.path} disabled={busy} onChange={() => { setChosen(c.path); setConflicts(null); }} />
+                                    <span><span className="gd-mono">{c.path}</span>{c.entry && <span className="gd-note"> · has its own entry, “{c.entry}”</span>}</span>
+                                </label>
+                            ))}
+                            {list.total > list.candidates.length && <div className="gd-note">{list.total - list.candidates.length} more: type to narrow the list.</div>}
+                        </div>
+                    )}
+                    {conflicts && <div className="gd-note gd-error" role="alert">
+                        That file already has an entry with different {conflicts.map(c => c.field).join(', ')}. Relinking keeps this game's details and drops those.
+                    </div>}
+                    {error && <div className="gd-note gd-error" role="alert">{error}</div>}
+                    <div className="gd-row">
+                        <button className="gd-btn small" disabled={!chosen || busy} onClick={() => relink(!!conflicts)}>{busy ? 'Relinking...' : conflicts ? 'Relink and drop those details' : 'Relink'}</button>
+                        <button className="gd-linkbutton" disabled={busy} onClick={() => { setOpen(false); setChosen(''); setConflicts(null); setError(''); }}>Cancel</button>
+                    </div>
+                    <div className="gd-note">Its pictures, saves, play status and collections follow. A save already under the new name is left alone.</div>
+                </div>
+            )}
+        </div>
+    );
+}

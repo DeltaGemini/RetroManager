@@ -146,6 +146,25 @@ def test_a_rom_is_replaced_under_its_name_with_its_version(page, server):
     assert record["version"] == "Rev 1" and record["history"]
 
 
+def test_a_game_whose_rom_was_renamed_is_relinked_from_its_page(page, server, demo):
+    folder = demo / "roms" / "gba"
+    (folder / "Zz Relink Me.gba").write_bytes(b"R" * 256)
+    created = api(server, "/api/systems/gba/entries/create", {"rom_paths": ["Zz Relink Me.gba"]})
+    assert created["success"]
+    (folder / "Zz Relink Me.gba").rename(folder / "Zz Relink Me (Rev A).gba")
+    page.goto("/?system=gba&game=./Zz%20Relink%20Me.gba")
+    head = page.locator(".gd-section-head", has_text="ROM file")
+    expect(head).to_be_visible()
+    if head.get_attribute("aria-expanded") != "true":
+        head.click()
+    page.get_by_role("button", name="Relink to…").click()
+    page.get_by_label("Find the renamed file").fill("Relink Me")
+    page.get_by_role("radio").first.check()
+    page.get_by_role("button", name="Relink", exact=True).click()
+    expect(page.get_by_text("Relinked to Zz Relink Me (Rev A).gba")).to_be_visible()
+    assert any(g["path"] == "./Zz Relink Me (Rev A).gba" and g["rom_exists"] for g in api(server, "/api/systems/gba/games")["games"])
+
+
 def _ips(changes):
     return b"PATCH" + b"".join(o.to_bytes(3, "big") + len(d).to_bytes(2, "big") + d for o, d in changes) + b"EOF"
 
