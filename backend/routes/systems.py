@@ -12,7 +12,8 @@ from backend.models import Game
 from backend.name_style import style_name
 from backend.folder_games import folder_game_name, unnamed_ps3_folders
 from backend.media_index import ORPHANED_FOLDER, strip_dot_slash
-from backend.media_index import title_key
+from backend.media_index import title_key, relink_score
+from difflib import SequenceMatcher
 from backend.core import (
     saves_beside_roms,
     game_moved,
@@ -26,6 +27,7 @@ from backend.core import (
     MEDIA_BASE,
     ROMS_BASE,
     SAVE_BACKUP_BASE,
+    save_finder,
     scanner,
 )
 from backend.routes.saves import _backup_folder_ok
@@ -133,11 +135,97 @@ def relink_entries(system_name):
     try:
         changed, backup = gamelist_mgr.relink_paths(system_name, ROMS_BASE, mapping)
         renamed, errors = _rename_media_for_relink(system_name, mapping)
+        saves = 0
         for old, new in mapping.items():
             game_moved(system_name, old, new)
-        return jsonify(success=True, changed=changed, backup=backup, renamed_media=renamed, errors=errors)
+            done, save_errors = _rename_saves(system_name, old, Path(new).stem)
+            saves += done
+            errors += save_errors
+        return jsonify(success=True, changed=changed, backup=backup, renamed_media=renamed, renamed_saves=saves, errors=errors)
     except Exception as e:
         logger.exception("Error relinking entries")
+        return jsonify(success=False, error=str(e)), 500
+
+
+def _rename_saves(system_name, old_rom_path, new_stem):
+    """Rename a game's saves and save states (named after its ROM) to follow a
+    renamed ROM. Returns (how many were renamed, errors)."""
+    old_stem = Path(old_rom_path).stem
+    renamed, errors = 0, []
+    for record in save_finder.find(system_name, old_rom_path):
+        for rel in filter(None, (record.get('path'), record.get('screenshot'))):
+            source = save_finder.resolve_path(record['root'], rel)
+            # Only files named exactly after the ROM, not ones matched loosely by title
+            if not source or not source.name.lower().startswith(old_stem.lower() + '.'):
+                continue
+            target = source.with_name(new_stem + source.name[len(old_stem):])
+            try:
+                if target.exists():
+                    errors.append(f"{target.name}: a save with the new name already exists")
+                    continue
+                source.rename(target)
+                renamed += 1
+            except OSError as e:
+                errors.append(f"{source.name}: {e}")
+    return renamed, errors
+
+
+@app.route("/api/systems/<system_name>/relink-candidates", methods=["GET"])
+def relink_candidates(system_name):
+    """?rom=<path of a game whose ROM is missing>&q=<words>: the system's ROM files, the
+    most like that name first, for choosing the file it was renamed to."""
+    system_path = _system_path_or_none(system_name)
+    if not system_path:
+        return jsonify(success=False, error="Unknown system"), 404
+    rom = strip_dot_slash(request.args.get("rom") or "")
+    words = (request.args.get("q") or "").lower().split()
+    entries = {}
+    for game in scanner.get_games_for_system(system_name):
+        if game.has_metadata and game.rom_exists:
+            entries[strip_dot_slash(game.path).lower()] = game.name
+    stem = Path(rom).stem.lower()
+    found = []
+    for path in scanner._find_rom_files(system_path):
+        if path.lower() == rom.lower() or any(w not in path.lower() for w in words):
+            continue
+        score = relink_score(rom, path) or SequenceMatcher(None, stem, Path(path).stem.lower()).quick_ratio() * 0.8
+        found.append({'path': path, 'score': round(score, 2), 'entry': entries.get(path.lower())})
+    found.sort(key=lambda c: (-c['score'], c['path'].lower()))
+    return jsonify(success=True, candidates=found[:100], total=len(found))
+
+
+@app.route("/api/systems/<system_name>/relink-game", methods=["POST"])
+def relink_game(system_name):
+    """Body: {from: the game's ROM path (the file is gone), to: the file it was renamed to,
+    confirm?}. Points the game's entry at the new file; its media, saves and save states
+    follow, and so do its play status and collections. If the new file already has an
+    entry, this game's details win and the other is folded in; when the other holds
+    different details, the answer is 409 with `conflicts` until `confirm` is true."""
+    system_path = _system_path_or_none(system_name)
+    if not system_path:
+        return jsonify(success=False, error="Unknown system"), 404
+    data = request.get_json(silent=True) or {}
+    old, new = strip_dot_slash(data.get("from") or ""), strip_dot_slash(data.get("to") or "")
+    if not old or not new or old.lower() == new.lower():
+        return jsonify(success=False, error="Choose the file this game was renamed to"), 400
+    if _rom_exists(system_path, old):
+        return jsonify(success=False, error="This game's file is still there: nothing to relink"), 400
+    if not _rom_exists(system_path, new) or new.lower() in scanner.disc_parts(system_path):
+        return jsonify(success=False, error="That file isn't a game in this system"), 400
+    try:
+        result, backup = gamelist_mgr.relink_game(system_name, ROMS_BASE, old, new, bool(data.get("confirm")))
+        if result is None:
+            return jsonify(success=False, error="This game has no entry to relink"), 404
+        if result['conflicts'] and not result['merged']:
+            return jsonify(success=False, conflicts=result['conflicts'],
+                           error="The new file already has an entry with different details"), 409
+        _, errors = _rename_media_for_relink(system_name, {old: new})
+        saves, save_errors = _rename_saves(system_name, old, Path(new).stem)
+        game_moved(system_name, old, new)
+        return jsonify(success=True, rom=new, backup=backup, merged=result['merged'],
+                       renamed_saves=saves, errors=errors + save_errors)
+    except Exception as e:
+        logger.exception("Error relinking game")
         return jsonify(success=False, error=str(e)), 500
 
 

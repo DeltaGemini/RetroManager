@@ -3,6 +3,7 @@ Gamelist XML Manager
 Safely reads, modifies, and writes EmulationStation gamelist.xml files
 """
 
+import copy
 import logging
 import shutil
 from pathlib import Path
@@ -11,7 +12,7 @@ from lxml import etree
 from datetime import datetime
 
 from backend.models import Game
-from backend.media_index import XML_MEDIA_PREFIX, strip_dot_slash
+from backend.media_index import XML_MEDIA_PREFIX, strip_dot_slash, title_key
 
 logger = logging.getLogger(__name__)
 
@@ -128,6 +129,52 @@ class GamelistManager:
                     changed += 1
             return changed
         return self._bulk_edit(system_name, roms_base, apply)
+
+    def relink_game(self, system_name: str, roms_base: str, old: str, new: str, confirmed: bool = False):
+        """Point the entry for a ROM that's gone at the file it was renamed to. When the new
+        file already has an entry of its own (a scan or an import made one), the old entry
+        wins and takes over any detail it lacks from the other, which is then removed.
+        If the other holds details that differ from the old entry's and `confirmed` isn't
+        set, nothing changes and those details are returned as conflicts.
+        Returns (result, backup): result is None when there is no entry for `old`, else
+        {'merged': whether another entry was folded in, 'conflicts': [{field, keep, other}]};
+        backup is None unless the gamelist was changed."""
+        out = {'merged': False, 'conflicts': []}
+        found = []
+
+        def apply(root):
+            old_elem = self._find_game(root, old)
+            if old_elem is None:
+                return 0
+            found.append(True)
+            other = self._find_game(root, new)
+            if other is not None and other is not old_elem:
+                # A bare entry (named after its file, with links to media) holds nothing to lose
+                for child in other:
+                    if child.tag in ('path', 'image', 'thumbnail', 'video', 'marquee'):
+                        continue
+                    theirs = (child.text or '').strip()
+                    mine = (old_elem.findtext(child.tag) or '').strip()
+                    if child.tag == 'name' and title_key(theirs) == title_key(Path(new).stem):
+                        continue
+                    if theirs and mine and theirs != mine:
+                        out['conflicts'].append({'field': child.tag, 'keep': mine, 'other': theirs})
+                if out['conflicts'] and not confirmed:
+                    return 0
+                for child in list(other):
+                    if child.tag == 'path':
+                        continue
+                    existing = old_elem.find(child.tag)
+                    if existing is None or not (existing.text or '').strip():
+                        if existing is not None:
+                            old_elem.remove(existing)
+                        old_elem.append(copy.deepcopy(child))
+                root.remove(other)
+                out['merged'] = True
+            self._set_or_update(old_elem, 'path', f"./{self._normalize_path(new)}")
+            return 1
+        changed, backup = self._bulk_edit(system_name, roms_base, apply)
+        return (out if found else None), backup
 
     def set_media_fields(self, system_name: str, roms_base: str, updates: Dict[str, Dict[str, str]]):
         """Set <image>/<thumbnail>/<video>: {rom path: {field: media-relative path}}."""

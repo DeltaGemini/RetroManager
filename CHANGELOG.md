@@ -4,8 +4,13 @@ Each version's big changes, then the bugs found and fixed since the version befo
 
 ## Unreleased
 
+### Big changes
+
+1. **Relink a renamed ROM from the game**: a game whose file you renamed outside RetroManager now has a **ROM file** section with **Relink to…**: choose the new file (listed most alike first, searchable) and the game keeps its details, pictures, saves, play status and collections. If a scan already made an entry for the new file, this game's details win and nothing is dropped without asking.
+
 ### Bugs fixed
 
+- **Scan panel Relink left saves behind**: it renamed media but not the game's saves and save states; it renames them now too.
 - **Pop-up messages unreadable in some themes**: the message after an action (such as Apply a patch) was white text on an accent colour, which was unreadable in Vaporwave and weak in several other themes. It now uses the theme's own panel and text colours, with a coloured stripe for success, error or info.
 
 ## 2.9.0 (27 December 2026)

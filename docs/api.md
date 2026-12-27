@@ -21,7 +21,9 @@ All routes are under `http://<host>:5000`.
 | POST | `/api/systems/<system>/launch-file` | `{from, to}`: point a PC game at another program in its folder |
 | POST | `/api/systems/<system>/disc-tracks/merge` | `{paths?: [...]}`: fold gamelist entries for a disc's tracks into its `.cue` entry (all when omitted; no files touched) |
 | POST | `/api/systems/<system>/names/style` | `{paths?: [...]}`: rename entries to the house name style (all when omitted) |
-| POST | `/api/systems/<system>/relink` | `{pairs: [{from, to}]}`: repoint entries and rename their media |
+| POST | `/api/systems/<system>/relink` | `{pairs: [{from, to}]}`: repoint entries and rename their media and saves |
+| GET | `/api/systems/<system>/relink-candidates` | `?rom=&q=`: the system's ROM files, most like a missing game's name first |
+| POST | `/api/systems/<system>/relink-game` | `{from, to, confirm?}`: point a game whose file is gone at the file it was renamed to (media, saves, status follow); 409 with `conflicts` if the new file's own entry differs, until `confirm` |
 | POST | `/api/systems/<system>/link-media` | `{paths?: [...]}`: fill empty or broken media fields (all when omitted) |
 | POST | `/api/systems/<system>/entries/create` | `{rom_paths: [...]}`: add basic entries |
 | POST | `/api/systems/<system>/entries/remove` | `{paths: [...]}`: remove entries (no files deleted) |

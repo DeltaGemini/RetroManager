@@ -10,7 +10,7 @@ from flask import jsonify, request
 import re
 
 from backend.maintenance import Maintenance
-from backend.routes.systems import _rename_media_for_relink, move_rom_aside
+from backend.routes.systems import _rename_media_for_relink, _rename_saves, move_rom_aside
 from backend.media_index import title_key
 from backend.models import Game
 from backend.name_style import style_name
@@ -19,7 +19,6 @@ from backend.core import (
     game_moved,
     gamelist_mgr,
     library_state,
-    save_finder,
     hasheous,
     settings,
     _game_moved_hooks,
@@ -98,29 +97,6 @@ def _database_file_name(record, rom_path):
     name = (record.get('known_name') or '').split('|')[0].strip()
     name = _UNSAFE_FILE_CHARS.sub('', name).strip(' .')
     return f"{name}{Path(rom_path).suffix}" if name else None
-
-
-def _rename_saves(system_name, old_rom_path, new_stem):
-    """Rename a game's saves and save states (named after its ROM) to follow a
-    renamed ROM. Returns (how many were renamed, errors)."""
-    old_stem = Path(old_rom_path).stem
-    renamed, errors = 0, []
-    for record in save_finder.find(system_name, old_rom_path):
-        for rel in filter(None, (record.get('path'), record.get('screenshot'))):
-            source = save_finder.resolve_path(record['root'], rel)
-            # Only files named exactly after the ROM, not ones matched loosely by title
-            if not source or not source.name.lower().startswith(old_stem.lower() + '.'):
-                continue
-            target = source.with_name(new_stem + source.name[len(old_stem):])
-            try:
-                if target.exists():
-                    errors.append(f"{target.name}: a save with the new name already exists")
-                    continue
-                source.rename(target)
-                renamed += 1
-            except OSError as e:
-                errors.append(f"{source.name}: {e}")
-    return renamed, errors
 
 
 @app.route("/api/rom-index/rename", methods=["POST"])
