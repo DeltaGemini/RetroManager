@@ -208,17 +208,19 @@ THUMB_HEIGHTS = {160, 320, 480}
 @app.route("/api/thumb/<int:height>/<path:media_path>", methods=["GET"])
 def get_thumbnail(height, media_path):
     """A media image scaled to `height` px, as WebP. ?spine=1 turns landscape
-    spine images upright (title reading top to bottom)."""
+    spine images upright (title reading top to bottom). ?fmt=jpg gives a JPEG
+    instead, for clients that can't read WebP (the 3DS app, `3ds/`)."""
     if height not in THUMB_HEIGHTS:
         return jsonify(error="Unsupported size"), 400
     source = (Path(MEDIA_BASE) / media_path).resolve()
     if not str(source).startswith(str(Path(MEDIA_BASE).resolve()) + os.sep) or not source.is_file():
         return jsonify(error="Not found"), 404
     spine = request.args.get("spine") == "1"
+    jpeg = request.args.get("fmt") == "jpg"
     stat = source.stat()
     import hashlib
     key = hashlib.sha1(f"{source}|{stat.st_mtime_ns}|{stat.st_size}|{height}|{spine}".encode()).hexdigest()
-    cached = THUMB_DIR / key[:2] / f"{key}.webp"
+    cached = THUMB_DIR / key[:2] / f"{key}.{'jpg' if jpeg else 'webp'}"
     if not cached.is_file():
         try:
             from PIL import Image
@@ -232,7 +234,13 @@ def get_thumbnail(height, media_path):
                     img = img.resize((max(1, round(img.width * height / img.height)), height), Image.LANCZOS)
                 cached.parent.mkdir(parents=True, exist_ok=True)
                 tmp = cached.with_suffix(".part")
-                img.save(tmp, "WEBP", quality=82, method=4)
+                if jpeg:
+                    # No transparency in a JPEG: lay the picture on black
+                    flat = Image.new("RGB", img.size, (0, 0, 0))
+                    flat.paste(img, mask=img.getchannel("A") if img.mode == "RGBA" else None)
+                    flat.save(tmp, "JPEG", quality=85)
+                else:
+                    img.save(tmp, "WEBP", quality=82, method=4)
                 os.replace(tmp, cached)
         except Exception as e:
             logger.warning(f"Thumbnail failed for {media_path}: {e}")
@@ -240,7 +248,7 @@ def get_thumbnail(height, media_path):
     # With ?v= (the source's version) the address changes whenever the picture
     # does, so browsers may keep it for a year
     max_age = 31536000 if request.args.get("v") else 86400
-    response = send_file(cached, mimetype="image/webp", max_age=max_age)
+    response = send_file(cached, mimetype="image/jpeg" if jpeg else "image/webp", max_age=max_age)
     if request.args.get("v"):
         response.headers["Cache-Control"] = f"public, max-age={max_age}, immutable"
     return response

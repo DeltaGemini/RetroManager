@@ -1,0 +1,55 @@
+# RetroManager for the Nintendo 3DS
+
+A small native app for a 3DS with custom firmware: browse your RetroManager library on the two screens and fetch games to the SD card. It is a client of the server's API ([docs/api.md](../docs/api.md)), not a web view.
+
+**Top screen:** the game's cover and details. **Bottom screen:** a list you can drive with the D-pad or the touch screen (tap to select, tap again to open, drag to scroll).
+
+## What it does, compared with the Android app
+
+| Android app | 3DS app |
+|---|---|
+| Console page: Continue playing, Playing/Backlog, Favourites, collections | Yes: the same lists, from `/api/console/home` |
+| Systems and game lists, search | Yes (search with **X**, on the list you are in) |
+| Game details, cover | Yes (cover as a small JPEG; description, year, developer, genre, players) |
+| Favourites, play status | Yes (**Y** on a list; buttons on a game) |
+| Profiles and PINs | Yes, when the server has login on (sign-in is kept on the card) |
+| Fetch a game to the phone, resuming, disc tracks | Yes, to `sdmc:/roms/<system>/<same path as on the server>` (change it in Settings) |
+| Start the game in RetroArch | **No.** A 3DS homebrew app can't start another emulator with a game. Run the fetched game from whatever you use for it (TWiLight Menu++, the Homebrew Launcher, ...) |
+| Save and save-state sync | **No, on purpose.** Saves are left to Syncthing (Cargo Shuttle), so two things never fight over the same save folder |
+| Add games, scraping, Tools, themes, widgets, offline pages, Tailscale | No: do those in a browser |
+| https | No: the 3DS can't check modern certificates, so the app speaks plain `http`, for a server on your own network |
+
+A game can be fetched only if the server has a player for its system (the same list the phone app uses); otherwise the game page says it can't.
+
+Fetching never overwrites: a file already there at the right size is skipped, and a file of the same name but a different size is left alone and reported. A file arrives as `.syncthing.<name>.tmp` and is renamed when whole, so Syncthing doesn't send half a game on, and a cut-off download carries on from where it got to. BIOS files are not fetched.
+
+## Controls
+
+| | |
+|---|---|
+| D-pad, L/R, touch | Move, page, drag |
+| A / tap | Open |
+| B | Back |
+| X | Search the list (on the home screen: reload) |
+| Y | Favourite on/off |
+| START | Quit (home screen) |
+| Hold B while fetching | Stop (what arrived is kept) |
+
+First start asks for the server's address (`192.168.1.10:5000`); **Settings** on the home screen changes it, signs in as another profile and sets the games folder. Settings are in `sdmc:/3ds/retromanager/config.ini`.
+
+## Building
+
+With [devkitPro](https://devkitpro.org) (devkitARM and libctru; `3ds-dev` and `3ds-libjpeg-turbo` packages):
+
+    make -C 3ds          # RetroManager3DS.3dsx, for the Homebrew Launcher: copy to sdmc:/3ds/
+
+or without installing anything: `docker run --rm -v "$PWD/3ds":/src -w /src devkitpro/devkitarm make`. CI builds it on every push and keeps the `.3dsx` with the run (Actions, **RetroManager3DS**).
+
+A `.cia` for FBI isn't built yet.
+
+## Layout and tests
+
+- `source/core/`: portable C with no 3DS calls: `json`, `api` (the client), `fetch` (downloads with resume, safe paths, free space), `config`, `util`. It talks to the network through `http.h` and to the card through `fs.h`.
+- `source/platform/`: the 3DS side: `http_3ds.c` (the HTTP service), `fs_3ds.c`, `gfx.c` (citro2d, text, JPEG covers).
+- `source/ui.c`: the screens.
+- `tests/`: the core compiled for a desktop with plain sockets and run against the real server by `tests/test_3ds_client.py` (with AddressSanitizer). The screens, the HTTP service and the covers can only be tried on a 3DS.

@@ -1,0 +1,29 @@
+#ifndef RM_UTIL_H
+#define RM_UTIL_H
+#include <stddef.h>
+
+/* Percent-encode every byte of `in` except unreserved characters (and '/' when keep_slash). Returns bytes written (excluding NUL), or -1 if out is too small. */
+int url_encode(char *out, size_t out_size, const char *in, int keep_slash);
+
+/* Is this a relative path a server may give us to write under a folder? No "..", no leading '/', no ':' or '\\', no dot-files. */
+int path_is_safe(const char *rel);
+
+/* Make "http://host:port" out of what a person typed ("192.168.1.10", "host:5000/", "http://host"): adds http://, trims slashes. 0 if nothing usable. */
+int normalise_server(char *out, size_t out_size, const char *typed);
+
+/* snprintf-style append that never overruns; returns the new length. */
+size_t str_cat(char *dst, size_t dst_size, const char *src);
+
+/* Copy at most dst_size-1 bytes and always terminate. */
+void str_copy(char *dst, size_t dst_size, const char *src);
+
+/* Human sizes: "1.5 MB". */
+void format_size(char *out, size_t out_size, long long bytes);
+
+/* Case-insensitive substring test; empty needle matches. */
+int contains_nocase(const char *hay, const char *needle);
+
+/* Case-insensitive compare, for sorting names. */
+int compare_nocase(const char *a, const char *b);
+
+#endif

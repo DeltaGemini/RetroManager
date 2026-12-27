@@ -31,11 +31,16 @@ def get_games(system_name):
         games = scanner.get_games_for_system(system_name)
         from backend.routes.rom_replace import rom_versions   # (each ROM's version, as noted: backend/rom_versions.py)
         versions = rom_versions.for_system(system_name)
-        return jsonify(success=True, games=[
+        listed = [
             {**g.to_dict(), **library_state.for_game(f"{system_name}/{strip_dot_slash(g.path)}", person()),
              'rom_version': versions.get(strip_dot_slash(g.path), ''),
              'playable': g.rom_exists and browser_playable(system_name, g.path),
-             'phone_playable': g.rom_exists and bool(phone_players(system_name))} for g in games])
+             'phone_playable': g.rom_exists and bool(phone_players(system_name))} for g in games]
+        if request.args.get("brief") == "1":
+            # Just what a small client lists (the 3DS app, `3ds/`): a whole library's fields are megabytes
+            keep = ('path', 'name', 'image', 'box2d', 'mix', 'thumbnail', 'screenshot', 'favorite', 'play_status', 'rom_exists', 'phone_playable')
+            listed = [{k: g.get(k) for k in keep} for g in listed]
+        return jsonify(success=True, games=listed)
     except Exception as e:
         logger.exception("Error getting games")
         return jsonify(success=False, error=str(e)), 500

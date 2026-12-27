@@ -1,0 +1,73 @@
+/* http.h on the 3DS, with its HTTP service (httpc). Plain http only: the app is for a server on your own network. */
+#include <3ds.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "http.h"
+
+static char last_error[160];
+const char *http_error(void) { return last_error; }
+
+static int fail(const char *why, Result rc) {
+    if (rc) snprintf(last_error, sizeof last_error, "%s (0x%08lX)", why, (unsigned long)rc);
+    else snprintf(last_error, sizeof last_error, "%s", why);
+    return -1;
+}
+
+#define CHUNK (64 * 1024)
+
+int http_perform(HttpReq *req) {
+    HTTPC_RequestMethod method = HTTPC_METHOD_GET;
+    if (req->method && !strcmp(req->method, "POST")) method = HTTPC_METHOD_POST;
+    else if (req->method && !strcmp(req->method, "PUT")) method = HTTPC_METHOD_PUT;
+
+    httpcContext ctx;
+    Result rc = httpcOpenContext(&ctx, method, req->url, 1);
+    if (R_FAILED(rc)) return fail("Can't start a request", rc);
+    httpcSetKeepAlive(&ctx, HTTPC_KEEPALIVE_DISABLED);
+    httpcAddRequestHeaderField(&ctx, "User-Agent", "RetroManager-3DS");
+    if (req->cookie) httpcAddRequestHeaderField(&ctx, "Cookie", req->cookie);
+    if (req->range_from > 0) {
+        char range[48];
+        snprintf(range, sizeof range, "bytes=%lld-", req->range_from);
+        httpcAddRequestHeaderField(&ctx, "Range", range);
+    }
+    if (req->body) {
+        httpcAddRequestHeaderField(&ctx, "Content-Type", "application/json");
+        httpcAddPostDataRaw(&ctx, (const u32 *)req->body, (u32)strlen(req->body));
+    }
+
+    rc = httpcBeginRequest(&ctx);
+    if (R_FAILED(rc)) { httpcCloseContext(&ctx); return fail("Couldn't connect", rc); }
+
+    u32 status = 0;
+    rc = httpcGetResponseStatusCode(&ctx, &status);
+    if (R_FAILED(rc)) { httpcCloseContext(&ctx); return fail("No answer", rc); }
+    req->status = (int)status;
+
+    u32 got = 0, total = 0;
+    req->total = httpcGetDownloadSizeState(&ctx, &got, &total) == 0 ? (long long)total : -1;
+    req->set_cookie[0] = 0;
+    char header[300];
+    if (R_SUCCEEDED(httpcGetResponseHeader(&ctx, "Set-Cookie", header, sizeof header))) {
+        size_t n = strcspn(header, ";\r\n");
+        if (n < sizeof req->set_cookie) { memcpy(req->set_cookie, header, n); req->set_cookie[n] = 0; }
+    }
+
+    u8 *buf = malloc(CHUNK);
+    if (!buf) { httpcCloseContext(&ctx); return fail("Out of memory", 0); }
+    int stopped = 0, result = 0;
+    for (;;) {
+        u32 read = 0;
+        rc = httpcDownloadData(&ctx, buf, CHUNK, &read);
+        if (read && req->sink && req->sink(req->user, buf, read)) { stopped = 1; break; }
+        if (rc == (Result)HTTPC_RESULTCODE_DOWNLOADPENDING) continue;
+        if (R_FAILED(rc)) result = fail("The transfer broke off", rc);
+        break;
+    }
+    free(buf);
+    httpcCloseContext(&ctx);
+    if (stopped) return fail("stopped", 0);
+    return result;
+}
