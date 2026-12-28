@@ -60,8 +60,10 @@ int http_perform(HttpReq *req) {
     sscanf(buf, "HTTP/%*s %d", &req->status);
     req->total = -1;
     req->set_cookie[0] = 0;
+    req->server[0] = 0;
     for (char *line = strstr(buf, "\r\n"); line; line = strstr(line + 2, "\r\n")) {
         if (!strncasecmp(line + 2, "Content-Length:", 15)) req->total = atoll(line + 17);
+        if (!strncasecmp(line + 2, "Server:", 7)) { size_t len = strcspn(line + 10, "\r\n"); snprintf(req->server, sizeof req->server, "%.*s", (int)len, line + 10); }
         if (!strncasecmp(line + 2, "Set-Cookie:", 11)) {
             const char *v = line + 13;
             size_t len = strcspn(v, ";\r\n");

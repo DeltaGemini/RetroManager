@@ -17,6 +17,7 @@ typedef struct {
     /* answers */
     int status;              /* HTTP status, 0 when nothing was received */
     char set_cookie[256];    /* the first name=value of a Set-Cookie header, if any */
+    char server[64];         /* the Server: header, if any (who answered: gunicorn, nginx...) */
     long long total;         /* the whole body's length, if the server said (for Range: of what's left) */
 } HttpReq;
 
