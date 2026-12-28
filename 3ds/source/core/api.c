@@ -65,7 +65,23 @@ static int request(Api *a, const char *method, const char *path, const char *bod
         JVal *j = buf->data ? json_parse((char *)buf->data, buf->len, NULL, 0) : NULL;
         const char *why = j ? json_str(j, "error") : "";
         if (*why) snprintf(a->error, sizeof a->error, "%.190s", why);
-        else set_error(a, "The server said %d", "", req.status);
+        else {
+            /* not RetroManager's own answer: say who sent it, and the start of what it said (a proxy's or another program's page) */
+            char snippet[60] = "";
+            size_t k = 0;
+            int in_tag = 0;
+            for (size_t i = 0; buf->data && i < buf->len && k < sizeof snippet - 1; i++) {
+                unsigned char ch = buf->data[i];
+                if (ch == '<') { in_tag = 1; continue; }
+                if (ch == '>') { in_tag = 0; if (k && snippet[k - 1] != ' ') snippet[k++] = ' '; continue; }
+                if (in_tag || ch < 32) continue;
+                snippet[k++] = (char)ch;
+            }
+            while (k && snippet[k - 1] == ' ') k--;
+            snippet[k] = 0;
+            snprintf(a->error, sizeof a->error, "The server said %d%s%.40s%s%.59s", req.status, req.server[0] ? " (" : "", req.server, req.server[0] ? ")" : "", snippet[0] ? ": " : "");
+            if (snippet[0]) str_cat(a->error, sizeof a->error, snippet);
+        }
         json_free(j);
         free(buf->data);
         buf->data = NULL;

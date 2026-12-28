@@ -55,6 +55,8 @@ int http_perform(HttpReq *req) {
         if (n < sizeof req->set_cookie) { memcpy(req->set_cookie, header, n); req->set_cookie[n] = 0; }
     }
 
+    req->server[0] = 0;
+    if (R_SUCCEEDED(httpcGetResponseHeader(&ctx, "Server", header, sizeof header))) snprintf(req->server, sizeof req->server, "%s", header);
     u8 *buf = malloc(CHUNK);
     if (!buf) { httpcCloseContext(&ctx); return fail("Out of memory", 0); }
     int stopped = 0, result = 0;
