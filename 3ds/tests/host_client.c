@@ -38,7 +38,9 @@ static void units(void) {
     CHECK(path_is_safe("Game.sfc") && path_is_safe("sub/Game (USA).sfc"));
     CHECK(!path_is_safe("../x") && !path_is_safe("/x") && !path_is_safe("a/../b") && !path_is_safe("a//b") && !path_is_safe(".hidden") && !path_is_safe("c:/x") && !path_is_safe("a\\b") && !path_is_safe(""));
     CHECK(normalise_server(out, sizeof out, " 192.168.1.10:5000/ ") && !strcmp(out, "http://192.168.1.10:5000"));
-    CHECK(normalise_server(out, sizeof out, "http://nas.local") && !strcmp(out, "http://nas.local"));
+    CHECK(normalise_server(out, sizeof out, "192.168.1.10") && !strcmp(out, "http://192.168.1.10:5000"));
+    CHECK(normalise_server(out, sizeof out, "nas.local:80") && !strcmp(out, "http://nas.local:80"));
+    CHECK(normalise_server(out, sizeof out, "http://nas.local") && !strcmp(out, "http://nas.local:5000"));
     CHECK(!normalise_server(out, sizeof out, "https://nas.local") && !normalise_server(out, sizeof out, "  ") && !normalise_server(out, sizeof out, "http://"));
     path_parent(out, sizeof out, "sdmc:/roms/nds");
     CHECK(!strcmp(out, "sdmc:/roms"));
