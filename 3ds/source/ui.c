@@ -636,7 +636,12 @@ static int choose_server(void) {
     Api probe;
     api_init(&probe, server, "");
     busy("Looking for RetroManager...");
-    if (api_health(&probe)) { message_box("Can't reach it", probe.error, C_BAD); return 0; }
+    if (api_health(&probe)) {
+        char why[300];
+        snprintf(why, sizeof why, "%s\n\nSomething answering with an error is usually another program on that address: check the port (RetroManager's is 5000, e.g. 192.168.1.10:5000).", probe.error);
+        message_box("Can't reach it", why, C_BAD);
+        return 0;
+    }
     str_copy(cfg.server, sizeof cfg.server, server);
     cfg.cookie[0] = 0;
     who[0] = 0;

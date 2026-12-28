@@ -8,7 +8,7 @@ int url_encode(char *out, size_t out_size, const char *in, int keep_slash);
 /* Is this a relative path a server may give us to write under a folder? No "..", no leading '/', no ':' or '\\', no dot-files. */
 int path_is_safe(const char *rel);
 
-/* Make "http://host:port" out of what a person typed ("192.168.1.10", "host:5000/", "http://host"): adds http://, trims slashes. 0 if nothing usable. */
+/* Make "http://host:port" out of what a person typed ("192.168.1.10", "host:5000/", "http://host"): adds http://, adds :5000 when no port is typed, trims slashes. 0 if nothing usable. */
 int normalise_server(char *out, size_t out_size, const char *typed);
 
 /* snprintf-style append that never overruns; returns the new length. */

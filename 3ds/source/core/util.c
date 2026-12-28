@@ -48,6 +48,9 @@ int normalise_server(char *out, size_t out_size, const char *typed) {
     if (w <= 0 || (size_t)w >= out_size) return 0;
     const char *host = out + 7;
     if (!*host || *host == ':' || *host == '/') return 0;
+    /* No port typed: RetroManager's own, 5000 (port 80 is usually something else, such as the NAS's web page). Type ":80" to mean 80. */
+    size_t authority = strcspn(host, "/");
+    if (!memchr(host, ':', authority) && strlen(out) + 6 < out_size) memcpy(out + 7 + authority, ":5000", 6);
     return 1;
 }
 
