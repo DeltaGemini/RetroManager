@@ -23,7 +23,7 @@ int http_perform(HttpReq *req) {
     else if (req->method && !strcmp(req->method, "PUT")) method = HTTPC_METHOD_PUT;
 
     httpcContext ctx;
-    Result rc = httpcOpenContext(&ctx, method, req->url, 1);
+    Result rc = httpcOpenContext(&ctx, method, req->url, 0);   /* 0: not through a proxy set in the console's connection settings: the server is on the home network */
     if (R_FAILED(rc)) return fail("Can't start a request", rc);
     httpcSetKeepAlive(&ctx, HTTPC_KEEPALIVE_DISABLED);
     httpcAddRequestHeaderField(&ctx, "User-Agent", "RetroManager-3DS");

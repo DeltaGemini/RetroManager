@@ -15,7 +15,7 @@
 #include "core/util.h"
 #include "platform/gfx.h"
 
-#define APP_VERSION "0.1.0"
+#define APP_VERSION "0.1.1"
 #define CONFIG_DIR "sdmc:/3ds/retromanager"
 #define CONFIG_PATH CONFIG_DIR "/config.ini"
 
@@ -637,8 +637,8 @@ static int choose_server(void) {
     api_init(&probe, server, "");
     busy("Looking for RetroManager...");
     if (api_health(&probe)) {
-        char why[300];
-        snprintf(why, sizeof why, "%s\n\nSomething answering with an error is usually another program on that address: check the port (RetroManager's is 5000, e.g. 192.168.1.10:5000).", probe.error);
+        char why[480];
+        snprintf(why, sizeof why, "%s\n\nAsked: %s/api/health\n(app %s)\nAn error answer usually comes from another program or a proxy on that address: check the port (RetroManager's is 5000).", probe.error, server, APP_VERSION);
         message_box("Can't reach it", why, C_BAD);
         return 0;
     }

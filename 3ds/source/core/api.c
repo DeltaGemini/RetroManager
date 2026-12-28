@@ -59,7 +59,7 @@ static int request(Api *a, const char *method, const char *path, const char *bod
         return API_FAILED;
     }
     if (set_cookie && set_cookie_size) str_copy(set_cookie, set_cookie_size, req.set_cookie);
-    if (req.status == 401) { set_error(a, "Sign in first", "", 0); return API_SIGN_IN; }
+    if (req.status == 401) { set_error(a, "Sign in first", "", 0); free(buf->data); buf->data = NULL; return API_SIGN_IN; }
     if (req.status < 200 || req.status >= 300) {
         /* the server's own words, if it sent {error: ...} */
         JVal *j = buf->data ? json_parse((char *)buf->data, buf->len, NULL, 0) : NULL;
