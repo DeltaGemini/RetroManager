@@ -51,6 +51,10 @@ or without installing anything: `docker run --rm -v "$PWD/3ds":/src -w /src devk
 
 CI also builds a `.cia` (install it with FBI) with makerom, kept with the run as **RetroManager3DS-cia**; its title settings are in `app.rsf`. Not yet tried on a console.
 
+## Updating
+
+Released builds update themselves from your RetroManager server. A release puts its `.3dsx` and `.cia` (and a `version.json` with their sizes and SHA-256) in the server's `/app/3ds/`; the app looks there when it opens (and under Settings › Check for an update) and offers the newer version. The whole file is downloaded and checked first. Then a `.cia` goes through the console's title installer, and a `.3dsx` replaces the file the app was started from (the old one stays beside it as `.3dsx.old`). If anything fails, the app you have is untouched. Builds from `make` or CI say `dev` and never ask: the version is set by the release (`make APP_VERSION=2.11.0`). The first updating build has to be installed by hand.
+
 ## Layout and tests
 
 - `source/core/`: portable C with no 3DS calls: `json`, `api` (the client), `fetch` (downloads with resume, safe paths, free space), `config`, `util`. It talks to the network through `http.h` and to the card through `fs.h`.

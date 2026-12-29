@@ -10,6 +10,8 @@
 #include "config.h"
 #include "fetch.h"
 #include "json.h"
+#include "sha256.h"
+#include "update.h"
 #include "util.h"
 
 static int checks;
@@ -204,6 +206,31 @@ int main(int argc, char **argv) {
     size_t len;
     CHECK(api_fetch(&api, "http://127.0.0.1:1/x", &data, &len, 100) == API_FAILED);
 
+    /* updates: the server's /app/3ds/ (the test put a good .cia and a .3dsx whose checksum is wrong there) */
+    {
+        Sha256 sh;
+        char hex[65];
+        sha256_init(&sh);
+        sha256_add(&sh, "abc", 3);
+        sha256_hex(&sh, hex);
+        CHECK(!strcmp(hex, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"));
+        CHECK(update_wanted("2.11.0", "2.10.0") && !update_wanted("2.10.0", "2.10.0") && !update_wanted("2.11.0", "dev") && !update_wanted("", "2.10.0"));
+        UpdateInfo info;
+        char dest[600];
+        snprintf(dest, sizeof dest, "%s/update.tmp", argv[2]);
+        if (argc > 3) {   /* the test put builds on the server */
+            CHECK(update_check(&api, &info) == API_OK && !strcmp(info.name, "9.9.9") && info.size_cia > 0);
+            CHECK(update_download(&api, &info, "cia", dest, NULL, NULL) == API_OK);
+            FILE *f = fopen(dest, "rb");
+            CHECK(f != NULL);
+            char head[8] = { 0 };
+            if (f) { CHECK(fread(head, 1, 7, f) == 7); fclose(f); }
+            CHECK(!strcmp(head, "CIADATA"));
+            CHECK(update_download(&api, &info, "3dsx", dest, NULL, NULL) == API_FAILED && strstr(api.error, "doesn't match") && access(dest, F_OK) != 0);
+        } else {
+            CHECK(update_check(&api, &info) == API_FAILED && strstr(api.error, "no 3DS update"));
+        }
+    }
     printf("OK %d checks\n", checks);
     return 0;
 }

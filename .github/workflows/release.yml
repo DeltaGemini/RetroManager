@@ -88,6 +88,31 @@ jobs:
             exit 1
           fi
 
+      # The 3DS app, built with this release's version so a console can tell when it is out of date. The image
+      # carries the builds in frontend/app/3ds/ and the server offers them to the app there (3ds/README.md).
+      - name: The 3DS app (.3dsx and .cia)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="${{ steps.notes.outputs.version }}"
+          docker run --rm -v "$PWD/3ds":/src -w /src devkitpro/devkitarm make APP_VERSION="$version"
+          mkdir -p frontend/app/3ds tools-3ds
+          tag=$(gh release list -R 3DSGuy/Project_CTR --limit 30 --json tagName --jq '[.[]|select(.tagName|startswith("makerom"))][0].tagName')
+          (cd tools-3ds && gh release download "$tag" -R 3DSGuy/Project_CTR --pattern '*ubuntu_x86_64*' && unzip -o -q ./*.zip && chmod +x makerom)
+          ./tools-3ds/makerom -f cia -o frontend/app/3ds/RetroManager3DS.cia -elf 3ds/RetroManager3DS.elf -rsf 3ds/app.rsf -icon 3ds/RetroManager3DS.smdh -exefslogo -target t
+          cp 3ds/RetroManager3DS.3dsx frontend/app/3ds/
+          cd frontend/app/3ds
+          python3 - "$version" <<'PY'
+          import hashlib, json, os, sys
+          info = {"name": sys.argv[1]}
+          for kind in ("cia", "3dsx"):
+              data = open(f"RetroManager3DS.{kind}", "rb").read()
+              info[kind] = {"size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+          json.dump(info, open("version.json", "w"))
+          PY
+          cat version.json
+
       - name: The image's name (lower case, as the registry wants it)
         run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
 
@@ -129,4 +154,6 @@ jobs:
           files: |
             ${{ steps.app.outputs.file }}
             frontend/app/version.json
+            frontend/app/3ds/RetroManager3DS.3dsx
+            frontend/app/3ds/RetroManager3DS.cia
           body_path: notes.md

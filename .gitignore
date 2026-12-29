@@ -53,6 +53,7 @@ android/signing.env
 frontend/logos/*.svg
 
 # The 3DS app: what its Makefile builds
+frontend/app/3ds/
 3ds/build/
 3ds/*.elf
 3ds/*.3dsx
