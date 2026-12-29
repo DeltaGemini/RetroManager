@@ -3,6 +3,7 @@
 
 #include <3ds.h>
 #include <dirent.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,6 +13,7 @@
 #include "core/config.h"
 #include "core/fetch.h"
 #include "core/fs.h"
+#include "core/sysinfo.h"
 #include "core/update.h"
 #include "core/util.h"
 #include "platform/gfx.h"
@@ -42,8 +44,8 @@ static char who[48];     /* who's signed in, when the server has login on */
 typedef struct {
     u32 down, repeat;
     int tap, tap_x, tap_y;       /* a touch that began and ended without moving much */
-    int touching, drag_dy;       /* finger down; how far it moved since the last frame */
-    int start_x, start_y, last_y, moved;
+    int touching, drag_dx, drag_dy;   /* finger down; how far it moved since the last frame */
+    int start_x, start_y, last_x, last_y, moved;
 } Input;
 
 static Input in;
@@ -53,12 +55,15 @@ static void input_update(void) {
     in.down = hidKeysDown();
     in.repeat = hidKeysDownRepeat();
     in.tap = 0;
+    in.drag_dx = 0;
     in.drag_dy = 0;
     touchPosition t;
     if (hidKeysHeld() & KEY_TOUCH) {
         hidTouchRead(&t);
-        if (in.down & KEY_TOUCH) { in.start_x = t.px; in.start_y = t.py; in.last_y = t.py; in.moved = 0; }
+        if (in.down & KEY_TOUCH) { in.start_x = t.px; in.start_y = t.py; in.last_x = t.px; in.last_y = t.py; in.moved = 0; }
+        in.drag_dx = t.px - in.last_x;
         in.drag_dy = t.py - in.last_y;
+        in.last_x = t.px;
         in.last_y = t.py;
         if (abs(t.py - in.start_y) > 8 || abs(t.px - in.start_x) > 8) in.moved = 1;
         in.touching = 1;
@@ -446,79 +451,6 @@ static void game_screen(Game *g) {
     api_free_files(&gv.files);
 }
 
-/* ================= a list of games ================= */
-
-typedef struct {
-    GameList *list;
-    int *shown;          /* indexes into list->games after the search */
-    int count;
-    char search[64];
-    int last_sel, stable;
-} GamesCtx;
-
-static void games_filter(GamesCtx *c) {
-    c->count = 0;
-    for (int i = 0; i < c->list->count; i++)
-        if (!c->search[0] || contains_nocase(c->list->games[i].name, c->search)) c->shown[c->count++] = i;
-}
-
-static void games_row(void *ctx, int i, char *label, size_t ls, char *note, size_t ns) {
-    GamesCtx *c = ctx;
-    const Game *g = &c->list->games[c->shown[i]];
-    snprintf(label, ls, "%s%s", g->favorite ? "\xE2\x98\x85 " : "", g->name);
-    if (g->status[0]) str_copy(note, ns, status_label(g->status));
-    else if (g->system_label[0] && strcmp(g->system, g->system_label)) str_copy(note, ns, g->system_label);
-    else if (g->system[0]) str_copy(note, ns, g->system);
-}
-
-static void games_top(void *ctx, int i) {
-    GamesCtx *c = ctx;
-    if (i < 0) { header("RetroManager", who[0] ? who : NULL); gfx_text(20, 90, 0.6f, C_DIM, c->search[0] ? "Nothing matches that search." : "No games.", TOP_W - 40); return; }
-    if (i == c->last_sel) c->stable++;
-    else { c->last_sel = i; c->stable = 0; }
-    /* load a cover once the highlight has rested a moment, not on every step of a fast scroll */
-    draw_game_top(&c->list->games[c->shown[i]], NULL, c->stable > 10, NULL);
-}
-
-static void games_screen(const char *title, GameList *list) {
-    GamesCtx c = { .list = list, .last_sel = -1 };
-    c.shown = malloc(sizeof(int) * ((size_t)list->count + 1));
-    if (!c.shown) return;
-    games_filter(&c);
-    ListPos pos = { 0 };
-    char heading[96];
-    for (;;) {
-        if (c.search[0]) snprintf(heading, sizeof heading, "%s: \"%s\"", title, c.search);
-        else str_copy(heading, sizeof heading, title);
-        ListView v = { .title = heading, .count = c.count, .row = games_row, .top = games_top, .ctx = &c,
-                       .hint = "A: open  X: search  Y: favourite  B: back", .keys = KEY_X | KEY_Y };
-        u32 key = 0;
-        int r = list_run(&v, &pos, &key);
-        if (r == LIST_BACK || r == LIST_QUIT) break;
-        if (r == LIST_CHOSEN) { game_screen(&list->games[c.shown[pos.sel]]); continue; }
-        if (key & KEY_X) {
-            char text[64];
-            if (ask_text("Search these games", c.search, text, sizeof text, 0)) { str_copy(c.search, sizeof c.search, text); games_filter(&c); pos.sel = pos.top = 0; c.last_sel = -1; }
-        } else if ((key & KEY_Y) && c.count) {
-            Game *g = &list->games[c.shown[pos.sel]];
-            busy("Saving...");
-            if (api_set_favorite(&api, g->system, g->path, !g->favorite)) message_box("Favourite", api.error, C_BAD);
-            else g->favorite = !g->favorite;
-        }
-    }
-    free(c.shown);
-}
-
-/* ================= systems ================= */
-
-typedef struct { System *systems; int count; } SystemsCtx;
-
-static void systems_row(void *ctx, int i, char *label, size_t ls, char *note, size_t ns) {
-    SystemsCtx *c = ctx;
-    str_copy(label, ls, c->systems[i].label);
-    snprintf(note, ns, "%d", c->systems[i].games);
-}
-
 static void plain_top(void *ctx, int i) {
     (void)ctx; (void)i;
     header("RetroManager", who[0] ? who : NULL);
@@ -533,26 +465,6 @@ static void plain_top(void *ctx, int i) {
         snprintf(line, sizeof line, "SD card: %s free", sz);
         gfx_text(20, 128, 0.5f, C_DIM, line, TOP_W - 40);
     }
-}
-
-static void systems_screen(void) {
-    SystemsCtx c = { 0 };
-    busy("Loading the systems...");
-    int rc;
-    WITH_SIGN_IN(rc, api_systems(&api, &c.systems, &c.count));
-    if (rc) { message_box("Systems", api.error, C_BAD); return; }
-    ListView v = { .title = "Systems", .count = c.count, .row = systems_row, .top = plain_top, .ctx = &c, .hint = "A: open   B: back" };
-    ListPos pos = { 0 };
-    u32 key;
-    while (list_run(&v, &pos, &key) == LIST_CHOSEN) {
-        GameList games;
-        busy("Loading the games...");
-        WITH_SIGN_IN(rc, api_games(&api, c.systems[pos.sel].name, &games));
-        if (rc) { message_box("Games", api.error, C_BAD); continue; }
-        games_screen(c.systems[pos.sel].label, &games);
-        api_free_gamelist(&games);
-    }
-    api_free_systems(c.systems);
 }
 
 
@@ -712,6 +624,7 @@ static void settings_row(void *ctx, int i, char *label, size_t ls, char *note, s
     case 1: snprintf(label, ls, "Signed in: %s", who[0] ? who : (cfg.cookie[0] ? "yes" : "no")); break;
     case 2: snprintf(label, ls, "Games folder: %s", cfg.roms_root); break;
     case 3: snprintf(label, ls, "Saves folder: %s", cfg.saves_root[0] ? cfg.saves_root : "beside the games (saves/)"); break;
+    case 5: snprintf(label, ls, "Systems shown: %s", cfg.all_systems ? "all of them" : "only ones that run well"); break;
     case 4: snprintf(label, ls, "Check for an update"); snprintf(note, ns, "%s", APP_VERSION); break;
     default: snprintf(label, ls, "About RetroManager 3DS %s", APP_VERSION); break;
     }
@@ -742,7 +655,7 @@ static int choose_server(void) {
 }
 
 static void settings_screen(void) {
-    ListView v = { .title = "Settings", .count = 6, .row = settings_row, .top = plain_top, .hint = "A: change   B: back" };
+    ListView v = { .title = "Settings", .count = 7, .row = settings_row, .top = plain_top, .hint = "A: change   B: back" };
     ListPos pos = { 0 };
     u32 key;
     while (list_run(&v, &pos, &key) == LIST_CHOSEN) {
@@ -764,35 +677,352 @@ static void settings_screen(void) {
             }
         } else if (pos.sel == 4) {
             check_for_update(1);
+        } else if (pos.sel == 5) {
+            cfg.all_systems = !cfg.all_systems;
+            save_config();
         } else {
             message_box("About", "Browses a RetroManager library over your network and fetches games to the SD card. Saves are never touched for now: leave those to Syncthing (Cargo Shuttle).", C_TEXT);
         }
     }
 }
 
+/* ================= tiles: the Console view ================= */
+
+/* The web app's Console page, for two small screens: rows of square tiles on the touch screen (left and right along a row, up
+   and down between rows, A opens, B goes back, L and R page), and what the chosen tile is, large, on the top screen. */
+
+#define MAX_ROWS 24
+#define BAR_TOP 28   /* below the title bar, with room for the choice outline */
+#define HINT_H 22
+#define LABEL_H 16
+#define TGAP 6
+
+typedef struct {
+    const char *title;
+    int rows;                                              /* rows mode: this many rows of different tiles */
+    int cols, count;                                       /* grid mode (cols > 0): count tiles, cols to a row, no labels */
+    int (*row_count)(void *ctx, int row);
+    const char *(*row_label)(void *ctx, int row);
+    void (*tile)(void *ctx, int row, int i, float x, float y, float size, int selected);   /* grid mode: row is 0, i the tile */
+    void (*top)(void *ctx, int row, int i);                /* row -1: nothing to show */
+    void *ctx;
+    const char *hint;
+    u32 keys;
+} TileView;
+
+typedef struct {
+    int row, col;
+    int cols[MAX_ROWS];      /* rows mode: the column last chosen in each row */
+    int left[MAX_ROWS];      /* rows mode: the first column shown in each row */
+    int first;               /* the first row shown */
+    float drag_x, drag_y;
+} TilePos;
+
+enum { TILE_CHOSEN, TILE_BACK, TILE_KEY, TILE_QUIT };
+
+static int tiles_stable;        /* frames the same tile has been chosen: covers load once it has rested */
+static int tiles_budget;        /* covers that may be fetched this frame (a fetch takes a moment) */
+
+static int tv_rows(const TileView *v) { return v->cols ? (v->count + v->cols - 1) / v->cols : v->rows; }
+static int tv_in_row(const TileView *v, int r) {
+    if (!v->cols) return v->row_count(v->ctx, r);
+    int n = v->count - r * v->cols;
+    return n > v->cols ? v->cols : n < 0 ? 0 : n;
+}
+static float tv_size(const TileView *v) { return v->cols ? (float)(BOT_W - 16 - (v->cols - 1) * TGAP) / (float)v->cols : 76.0f; }
+static float tv_pitch(const TileView *v) { return tv_size(v) + TGAP + (v->cols ? 0 : LABEL_H); }
+static int tv_visible_rows(const TileView *v) { return (int)((float)(SCREEN_H - BAR_TOP - HINT_H) / tv_pitch(v)); }
+static int tv_visible_cols(const TileView *v) { return v->cols ? v->cols : (int)((float)(BOT_W - 8) / (tv_size(v) + TGAP)); }
+
+static void tv_clamp(const TileView *v, TilePos *p) {
+    int rows = tv_rows(v);
+    if (p->row >= rows) p->row = rows - 1;
+    if (p->row < 0) p->row = 0;
+    int n = tv_in_row(v, p->row);
+    if (p->col >= n) p->col = n - 1;
+    if (p->col < 0) p->col = 0;
+    int vis = tv_visible_rows(v);
+    if (vis < 1) vis = 1;
+    if (p->first > p->row) p->first = p->row;
+    if (p->first < p->row - vis + 1) p->first = p->row - vis + 1;
+    int max_first = rows - vis;
+    if (p->first > max_first) p->first = max_first;
+    if (p->first < 0) p->first = 0;
+    if (!v->cols) {
+        int r = p->row < MAX_ROWS ? p->row : MAX_ROWS - 1;
+        int vc = tv_visible_cols(v);
+        if (p->left[r] > p->col) p->left[r] = p->col;
+        if (p->left[r] < p->col - vc + 1) p->left[r] = p->col - vc + 1;
+        if (p->left[r] < 0) p->left[r] = 0;
+    }
+}
+
+/* Moves to another row, keeping the column the person last had there (rows mode) or the same one (grid) */
+static void tv_to_row(const TileView *v, TilePos *p, int row) {
+    if (!v->cols) {
+        int from = p->row < MAX_ROWS ? p->row : MAX_ROWS - 1;
+        p->cols[from] = p->col;
+        int to = row < MAX_ROWS ? row : MAX_ROWS - 1;
+        p->col = p->cols[to];
+    }
+    p->row = row;
+}
+
+static int tiles_run(TileView *v, TilePos *p, u32 *key) {
+    int last_row = -1, last_col = -1;
+    for (;;) {
+        input_update();
+        tv_clamp(v, p);
+        int rows = tv_rows(v), vis = tv_visible_rows(v);
+        int vc = tv_visible_cols(v);
+        if (in.repeat & KEY_RIGHT) p->col++;
+        if (in.repeat & KEY_LEFT) p->col--;
+        if (in.repeat & KEY_R) { if (v->cols) { p->row += vis; } else p->col += vc; }
+        if (in.repeat & KEY_L) { if (v->cols) { p->row -= vis; } else p->col -= vc; }
+        if (in.repeat & KEY_DOWN) tv_to_row(v, p, p->row + 1 < rows ? p->row + 1 : p->row);
+        if (in.repeat & KEY_UP) tv_to_row(v, p, p->row > 0 ? p->row - 1 : 0);
+        if (p->col < 0) {   /* grid mode: left from the first tile goes to the end of the row above */
+            if (v->cols && p->row > 0) { p->row--; p->col = v->cols - 1; } else p->col = 0;
+        }
+        if (v->cols && p->row >= rows) p->row = rows - 1;
+        if (v->cols && p->row < 0) p->row = 0;
+        {
+            int n = tv_in_row(v, p->row);
+            if (p->col >= n) { if (v->cols && (in.repeat & KEY_RIGHT) && p->row + 1 < rows) { p->row++; p->col = 0; } else p->col = n > 0 ? n - 1 : 0; }
+        }
+        tv_clamp(v, p);
+
+        int chosen = 0;
+        float size = tv_size(v), pitch = tv_pitch(v);
+        /* touch: drag along a row or up and down; a tap chooses, a second tap opens */
+        if (in.touching && in.moved) {
+            p->drag_x -= (float)in.drag_dx;
+            p->drag_y -= (float)in.drag_dy;
+            if (!v->cols && fabsf(p->drag_x) > fabsf(p->drag_y) && p->drag_x * p->drag_x > 100) {
+                int r = p->first + (int)((float)(in.start_y - BAR_TOP) / pitch);
+                if (r >= 0 && r < rows && r < MAX_ROWS) {
+                    int whole = (int)(p->drag_x / (size + TGAP));
+                    if (whole) {
+                        int max_left = tv_in_row(v, r) - vc;
+                        p->left[r] += whole;
+                        if (p->left[r] > max_left) p->left[r] = max_left;
+                        if (p->left[r] < 0) p->left[r] = 0;
+                        p->drag_x -= (float)whole * (size + TGAP);
+                        if (r == p->row) { if (p->col < p->left[r]) p->col = p->left[r]; if (p->col > p->left[r] + vc - 1) p->col = p->left[r] + vc - 1; }
+                    }
+                }
+            } else if (fabsf(p->drag_y) >= pitch / 2) {
+                int whole = (int)(p->drag_y / pitch);
+                if (whole) {
+                    int max_first = rows - vis;
+                    p->first += whole;
+                    if (p->first > max_first) p->first = max_first;
+                    if (p->first < 0) p->first = 0;
+                    p->drag_y -= (float)whole * pitch;
+                    if (p->row < p->first) tv_to_row(v, p, p->first);
+                    if (p->row > p->first + vis - 1) tv_to_row(v, p, p->first + vis - 1);
+                }
+            }
+        } else { p->drag_x = 0; p->drag_y = 0; }
+        if (in.tap && in.tap_y >= BAR_TOP && in.tap_y < SCREEN_H - HINT_H) {
+            int r = p->first + (int)((float)(in.tap_y - BAR_TOP) / pitch);
+            float within = (float)(in.tap_y - BAR_TOP) - (float)(r - p->first) * pitch;
+            int c = -1;
+            if (r < rows && within >= (v->cols ? 0 : LABEL_H) && within < (v->cols ? 0 : LABEL_H) + size) {
+                int base = v->cols ? 0 : p->left[r < MAX_ROWS ? r : MAX_ROWS - 1];
+                c = base + (int)((float)(in.tap_x - 8) / (size + TGAP));
+                if (in.tap_x < 8 || c >= tv_in_row(v, r)) c = -1;
+            }
+            if (c >= 0) {
+                if (r == p->row && c == p->col) chosen = 1;
+                else { tv_to_row(v, p, r); p->col = c; }
+            }
+        }
+        tv_clamp(v, p);
+        if (in.down & KEY_A && tv_in_row(v, p->row)) chosen = 1;
+
+        if (p->row == last_row && p->col == last_col) tiles_stable++;
+        else { tiles_stable = 0; last_row = p->row; last_col = p->col; }
+        tiles_budget = tiles_stable > 3 ? 1 : 0;
+
+        if (quit_requested || !gfx_begin()) return TILE_QUIT;
+        int have = tv_in_row(v, p->row) > 0;
+        int sel_i = v->cols ? p->row * v->cols + p->col : p->col;
+        FOR_TOP_EYES {
+            if (v->top) v->top(v->ctx, have ? p->row : -1, sel_i);
+        }
+        gfx_bottom();
+        for (int r = p->first; r < rows && r < p->first + vis + 1; r++) {
+            float y = BAR_TOP + (float)(r - p->first) * pitch;
+            if (!v->cols) {
+                const char *label = v->row_label ? v->row_label(v->ctx, r) : "";
+                gfx_text(8, y + 1, 0.42f, C_ACCENT, label, BOT_W - 16);
+                y += LABEL_H;
+            }
+            int slot = r < MAX_ROWS ? r : MAX_ROWS - 1;
+            int from = v->cols ? 0 : p->left[slot];
+            int n = tv_in_row(v, r);
+            for (int c = from; c < n; c++) {
+                float x = 8 + (float)(c - from) * (size + TGAP);
+                if (x >= BOT_W) break;
+                int selected = r == p->row && c == p->col;
+                int index = v->cols ? r * v->cols + c : c;
+                v->tile(v->ctx, v->cols ? 0 : r, index, x, y, size, selected);
+            }
+        }
+        gfx_rect(0, 0, BOT_W, 24, C_BAR);
+        gfx_text(8, 3, 0.55f, C_TEXT, v->title, BOT_W - 90);
+        if (v->cols) {
+            char counter[24];
+            snprintf(counter, sizeof counter, "%d/%d", have ? sel_i + 1 : 0, v->count);
+            gfx_text(BOT_W - 8 - gfx_text_width(counter, 0.45f), 6, 0.45f, C_DIM, counter, 80);
+        }
+        gfx_rect(0, SCREEN_H - HINT_H, BOT_W, HINT_H, C_BAR);
+        gfx_text(6, SCREEN_H - 19, 0.4f, C_DIM, v->hint, BOT_W - 12);
+        gfx_end();
+
+        if (chosen) return TILE_CHOSEN;
+        if (in.down & KEY_B) return TILE_BACK;
+        if (in.down & v->keys) { *key = in.down & v->keys; return TILE_KEY; }
+    }
+}
+
+/* A cover for a tile: one fetch a frame at most, and only once the choice has rested, so moving along a row stays quick */
+static const Pic *tile_cover(const char *art) {
+    const Pic *pic = cover_get(art, 0);
+    if (pic || !art || !*art) return pic;
+    if (tiles_budget > 0) { tiles_budget--; return cover_get(art, 1); }
+    return NULL;
+}
+
+static void draw_tile_frame(float x, float y, float size, int selected, u32 fill) {
+    if (selected) gfx_rect(x - 3, y - 3, size + 6, size + 6, C_ACCENT);
+    gfx_rect(x, y, size, size, fill);
+}
+
+/* What colour a system's tile is: its maker's, as the web page's tiles are */
+static u32 family_colour(SysFamily f) {
+    switch (f) {
+    case FAM_NINTENDO: return COL(0xc2, 0x38, 0x3c);
+    case FAM_SEGA: return COL(0x2a, 0x62, 0xc8);
+    case FAM_SONY: return COL(0x40, 0x4c, 0xb4);
+    case FAM_ATARI: return COL(0xd0, 0x6a, 0x20);
+    case FAM_NEC: return COL(0x1f, 0x96, 0x96);
+    case FAM_SNK: return COL(0xb8, 0x90, 0x20);
+    case FAM_COMPUTER: return COL(0x3a, 0x8a, 0x5a);
+    case FAM_ARCADE: return COL(0xa0, 0x30, 0x90);
+    default: return COL(0x6a, 0x3a, 0xa0);
+    }
+}
+
+static void tile_system(const System *s, float x, float y, float size, int selected) {
+    const SysInfo *info = sysinfo_for(s->name);
+    u32 base = family_colour(info->family);
+    draw_tile_frame(x, y, size, selected, base);
+    gfx_rect(x, y + size - 20, size, 20, C_BAR);
+    gfx_paragraph(x + 4, y + 6, size - 8, 0.5f, COL(0xff, 0xff, 0xff), s->label, 3);
+    char line[48] = "";
+    if (info->maker[0] && info->year) snprintf(line, sizeof line, "%s %d", info->maker, info->year);
+    else if (info->maker[0]) snprintf(line, sizeof line, "%s", info->maker);
+    if (line[0]) gfx_text(x + 4, y + size - 16, 0.34f, COL(0xe8, 0xea, 0xf0), line, size - 8);
+}
+
+static void tile_game(const Game *g, float x, float y, float size, int selected) {
+    draw_tile_frame(x, y, size, selected, COL(0x0c, 0x0e, 0x13));
+    const Pic *pic = tile_cover(g->art);
+    if (pic) pic_draw_fit(pic, x + 2, y + 2, size - 4, size - 4);
+    else gfx_paragraph(x + 4, y + 6, size - 8, 0.42f, C_DIM, g->name, 4);
+    if (g->favorite) gfx_text(x + size - 14, y + 1, 0.45f, COL(0xff, 0xd0, 0x40), "\xE2\x98\x85", 0);
+}
+
+static void tile_plain(const char *title, const char *sub, float x, float y, float size, int selected, u32 fill) {
+    draw_tile_frame(x, y, size, selected, fill);
+    gfx_paragraph(x + 4, y + 8, size - 8, 0.5f, COL(0xff, 0xff, 0xff), title, 3);
+    if (sub) gfx_paragraph(x + 4, y + size - 26, size - 8, 0.34f, COL(0xe8, 0xea, 0xf0), sub, 2);
+}
+
+/* The top screen for a system: its tile large and standing out, and what is known about it */
+static void top_system(const System *s) {
+    const SysInfo *info = sysinfo_for(s->name);
+    header("Systems", who[0] ? who : NULL);
+    gfx_depth(1.0f);
+    gfx_rect(8, 32, 160, 200, family_colour(info->family));
+    gfx_rect(8, 150, 160, 82, C_BAR);
+    gfx_paragraph(16, 44, 144, 0.75f, COL(0xff, 0xff, 0xff), s->label, 3);
+    char line[96] = "";
+    if (info->maker[0] && info->year) snprintf(line, sizeof line, "%s \xC2\xB7 %d", info->maker, info->year);
+    else if (info->maker[0]) snprintf(line, sizeof line, "%s", info->maker);
+    if (line[0]) gfx_text(16, 206, 0.45f, COL(0xe8, 0xea, 0xf0), line, 144);
+    gfx_depth(0.5f);
+    char games[48];
+    snprintf(games, sizeof games, "%d %s", s->games, s->games == 1 ? "game" : "games");
+    gfx_text(184, 44, 0.6f, C_TEXT, games, 200);
+    if (!info->runs_well) gfx_paragraph(184, 80, 200, 0.45f, C_DIM, "Not one a New 3DS runs well, so it's usually left out. It shows because 'all systems' is on.", 5);
+}
+
 /* ================= the home screen ================= */
 
 typedef struct {
     Home home;
-    int total;           /* lists, then Systems, then Settings */
+    System *systems;
+    int system_count;
+    int *shown;              /* indexes into systems: the ones to show */
+    int shown_count;
+    int list_rows[16];       /* which home list each list row is */
+    int lists;
+    char label[64];
 } HomeCtx;
 
-static void home_row(void *ctx, int i, char *label, size_t ls, char *note, size_t ns) {
+/* rows: 0 Something to play, 1..lists the lists, then Systems, then Tools */
+static int home_systems_row(const HomeCtx *c) { return 1 + c->lists; }
+
+static int home_row_count(void *ctx, int r) {
     HomeCtx *c = ctx;
-    if (i < c->home.count) { str_copy(label, ls, c->home.lists[i].name); snprintf(note, ns, "%d", c->home.lists[i].count); }
-    else if (i == c->home.count) str_copy(label, ls, "All systems");
-    else str_copy(label, ls, "Settings");
+    if (r == 0) return 1;
+    if (r <= c->lists) return c->home.lists[c->list_rows[r - 1]].count;
+    if (r == home_systems_row(c)) return c->shown_count;
+    return 2;
 }
 
-static void home_top(void *ctx, int i) {
+static const char *home_row_label(void *ctx, int r) {
     HomeCtx *c = ctx;
-    if (i >= 0 && i < c->home.count && c->home.lists[i].count) {
-        /* the first game of the list, to give the row a face */
-        draw_game_top(&c->home.lists[i].games[0], NULL, 0, NULL);
-        gfx_text(180, 200, 0.45f, C_DIM, c->home.lists[i].name, 212);
+    if (r == 0) return "SOMETHING TO PLAY";
+    if (r <= c->lists) {
+        const char *name = c->home.lists[c->list_rows[r - 1]].name;
+        size_t i = 0;
+        for (; name[i] && i < sizeof c->label - 1; i++) c->label[i] = (char)(name[i] >= 'a' && name[i] <= 'z' ? name[i] - 32 : name[i]);
+        c->label[i] = 0;
+        return c->label;
+    }
+    if (r == home_systems_row(c)) return cfg.all_systems ? "SYSTEMS (ALL)" : "SYSTEMS";
+    return "RETROMANAGER";
+}
+
+static void home_tile(void *ctx, int r, int i, float x, float y, float size, int selected) {
+    HomeCtx *c = ctx;
+    if (r == 0) tile_plain("Surprise me", "A game picked at random", x, y, size, selected, COL(0x5a, 0x2a, 0x8a));
+    else if (r <= c->lists) tile_game(&c->home.lists[c->list_rows[r - 1]].games[i], x, y, size, selected);
+    else if (r == home_systems_row(c)) tile_system(&c->systems[c->shown[i]], x, y, size, selected);
+    else if (i == 0) tile_plain("Settings", "Server, folders, updates", x, y, size, selected, COL(0x3a, 0x44, 0x5c));
+    else tile_plain(cfg.all_systems ? "Hide the rest" : "Show all systems", cfg.all_systems ? "Only ones that run well" : "Including those that don't run well", x, y, size, selected, COL(0x3a, 0x44, 0x5c));
+}
+
+static void home_top(void *ctx, int r, int i) {
+    HomeCtx *c = ctx;
+    if (r < 0) { header("RetroManager", who[0] ? who : NULL); gfx_text(20, 90, 0.6f, C_DIM, "Nothing here.", TOP_W - 40); return; }
+    if (r == 0) {
+        header("RetroManager", who[0] ? who : NULL);
+        gfx_depth(1.0f);
+        gfx_rect(8, 32, 160, 200, COL(0x5a, 0x2a, 0x8a));
+        gfx_paragraph(16, 100, 144, 0.7f, COL(0xff, 0xff, 0xff), "Surprise me", 2);
+        gfx_depth(0.5f);
+        gfx_text(184, 44, 0.55f, C_TEXT, "Something to play", 200);
+        gfx_text(184, 70, 0.45f, C_DIM, "A game picked at random from your lists.", 200);
         return;
     }
-    plain_top(NULL, i);
+    if (r <= c->lists) { draw_game_top(&c->home.lists[c->list_rows[r - 1]].games[i], NULL, tiles_stable > 3, NULL); return; }
+    if (r == home_systems_row(c)) { top_system(&c->systems[c->shown[i]]); return; }
+    plain_top(NULL, 0);
 }
 
 static int load_home(HomeCtx *c) {
@@ -805,32 +1035,137 @@ static int load_home(HomeCtx *c) {
     return rc;
 }
 
+static void home_filter_systems(HomeCtx *c) {
+    c->shown_count = 0;
+    for (int i = 0; i < c->system_count; i++)
+        if ((cfg.all_systems || sysinfo_for(c->systems[i].name)->runs_well) && c->systems[i].games > 0) c->shown[c->shown_count++] = i;
+}
+
+static void home_free(HomeCtx *c) {
+    api_free_home(&c->home);
+    api_free_systems(c->systems);
+    free(c->shown);
+    memset(c, 0, sizeof *c);
+}
+
+static void open_game_by_surprise(HomeCtx *c) {
+    int total = 0;
+    for (int l = 0; l < c->home.count; l++) total += c->home.lists[l].count;
+    if (!total) { message_box("Surprise me", "There are no games in your lists yet.", C_TEXT); return; }
+    int pick = (int)(osGetTime() % (u64)total);
+    for (int l = 0; l < c->home.count; l++) {
+        if (pick < c->home.lists[l].count) { game_screen(&c->home.lists[l].games[pick]); return; }
+        pick -= c->home.lists[l].count;
+    }
+}
+
+static void games_grid(const char *title, GameList *list);
+
+static void open_system(HomeCtx *c, int i) {
+    System *s = &c->systems[c->shown[i]];
+    GameList games;
+    int rc;
+    busy("Loading the games...");
+    WITH_SIGN_IN(rc, api_games(&api, s->name, &games));
+    if (rc) { message_box("Games", api.error, C_BAD); return; }
+    games_grid(s->label, &games);
+    api_free_gamelist(&games);
+}
+
 static void home_screen(void) {
-    HomeCtx c = { 0 };
-    ListPos pos = { 0 };
+    TilePos pos = { 0 };
     for (;;) {
+        HomeCtx c = { 0 };
         int rc = load_home(&c);
         if (rc) {
             /* Still usable without the lists: the systems and settings are there */
             if (rc != API_PENDING && api.error[0]) message_box("Library", api.error, C_BAD);
             memset(&c.home, 0, sizeof c.home);
         }
-        c.total = c.home.count + 2;
-        ListView v = { .title = "RetroManager", .count = c.total, .row = home_row, .top = home_top, .ctx = &c, .hint = "A: open   X: reload   START: quit", .keys = KEY_START | KEY_X };
-        u32 key = 0;
+        for (int l = 0; l < c.home.count && c.lists < 16; l++) if (c.home.lists[l].count > 0) c.list_rows[c.lists++] = l;
+        busy("Loading the systems...");
+        rc = API_FAILED;
+        WITH_SIGN_IN(rc, api_systems(&api, &c.systems, &c.system_count));
+        if (rc) { c.systems = NULL; c.system_count = 0; if (api.error[0]) message_box("Systems", api.error, C_BAD); }
+        c.shown = malloc(sizeof(int) * ((size_t)c.system_count + 1));
+        if (!c.shown) { home_free(&c); return; }
         int reload = 0;
-        for (;;) {
-            int r = list_run(&v, &pos, &key);
-            if (r == LIST_KEY && (key & KEY_START)) { api_free_home(&c.home); return; }
-            if (r == LIST_KEY) { reload = 1; break; }
-            if (r == LIST_QUIT) { api_free_home(&c.home); return; }
-            if (r == LIST_BACK) continue;
-            if (pos.sel < c.home.count) games_screen(c.home.lists[pos.sel].name, &c.home.lists[pos.sel]);
-            else if (pos.sel == c.home.count) systems_screen();
-            else settings_screen();
+        while (!reload) {
+            home_filter_systems(&c);
+            TileView v = { .title = "RetroManager", .rows = 3 + c.lists, .row_count = home_row_count, .row_label = home_row_label,
+                           .tile = home_tile, .top = home_top, .ctx = &c,
+                           .hint = "A open  Y all systems  X reload  START quit", .keys = KEY_START | KEY_X | KEY_Y };
+            u32 key = 0;
+            int r = tiles_run(&v, &pos, &key);
+            if (r == TILE_QUIT || (r == TILE_KEY && (key & KEY_START))) { home_free(&c); return; }
+            if (r == TILE_BACK) continue;
+            if (r == TILE_KEY && (key & KEY_X)) { reload = 1; break; }
+            if (r == TILE_KEY && (key & KEY_Y)) { cfg.all_systems = !cfg.all_systems; save_config(); continue; }
+            if (pos.row == 0) open_game_by_surprise(&c);
+            else if (pos.row <= c.lists) game_screen(&c.home.lists[c.list_rows[pos.row - 1]].games[pos.col]);
+            else if (pos.row == home_systems_row(&c)) open_system(&c, pos.col);
+            else if (pos.col == 0) settings_screen();
+            else { cfg.all_systems = !cfg.all_systems; save_config(); }
         }
-        if (reload) api_free_home(&c.home);
+        home_free(&c);
     }
+}
+
+/* ================= a system's games ================= */
+
+typedef struct {
+    GameList *list;
+    int *shown;          /* indexes into list->games after the search */
+    int count;
+    char search[64];
+} GamesCtx;
+
+static void games_filter(GamesCtx *c) {
+    c->count = 0;
+    for (int i = 0; i < c->list->count; i++)
+        if (!c->search[0] || contains_nocase(c->list->games[i].name, c->search)) c->shown[c->count++] = i;
+}
+
+static void games_tile(void *ctx, int r, int i, float x, float y, float size, int selected) {
+    GamesCtx *c = ctx;
+    (void)r;
+    tile_game(&c->list->games[c->shown[i]], x, y, size, selected);
+}
+
+static void games_top(void *ctx, int r, int i) {
+    GamesCtx *c = ctx;
+    if (r < 0) { header("RetroManager", who[0] ? who : NULL); gfx_text(20, 90, 0.6f, C_DIM, c->search[0] ? "Nothing matches that search." : "No games.", TOP_W - 40); return; }
+    draw_game_top(&c->list->games[c->shown[i]], NULL, tiles_stable > 3, NULL);
+}
+
+static void games_grid(const char *title, GameList *list) {
+    GamesCtx c = { .list = list };
+    c.shown = malloc(sizeof(int) * ((size_t)list->count + 1));
+    if (!c.shown) return;
+    games_filter(&c);
+    TilePos pos = { 0 };
+    char heading[96];
+    for (;;) {
+        if (c.search[0]) snprintf(heading, sizeof heading, "%.40s: \"%.40s\"", title, c.search);
+        else str_copy(heading, sizeof heading, title);
+        TileView v = { .title = heading, .cols = 4, .count = c.count, .tile = games_tile, .top = games_top, .ctx = &c,
+                       .hint = "A open  X search  Y favourite  L/R page  B back", .keys = KEY_X | KEY_Y };
+        u32 key = 0;
+        int r = tiles_run(&v, &pos, &key);
+        int sel = pos.row * 4 + pos.col;
+        if (r == TILE_BACK || r == TILE_QUIT) break;
+        if (r == TILE_CHOSEN) { game_screen(&list->games[c.shown[sel]]); continue; }
+        if (key & KEY_X) {
+            char text[64];
+            if (ask_text("Search these games", c.search, text, sizeof text, 0)) { str_copy(c.search, sizeof c.search, text); games_filter(&c); memset(&pos, 0, sizeof pos); }
+        } else if ((key & KEY_Y) && c.count) {
+            Game *g = &list->games[c.shown[sel]];
+            busy("Saving...");
+            if (api_set_favorite(&api, g->system, g->path, !g->favorite)) message_box("Favourite", api.error, C_BAD);
+            else g->favorite = !g->favorite;
+        }
+    }
+    free(c.shown);
 }
 
 /* ================= start ================= */
