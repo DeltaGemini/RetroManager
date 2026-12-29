@@ -78,7 +78,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Build the 3DS app
-        run: make -C 3ds
+        run: make -C 3ds APP_VERSION="dev-$(echo "$GITHUB_SHA" | cut -c1-7)"
       - uses: actions/upload-artifact@v7
         with:
           name: RetroManager3DS

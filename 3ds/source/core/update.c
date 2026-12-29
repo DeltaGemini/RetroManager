@@ -10,7 +10,7 @@
 #include "util.h"
 
 int update_wanted(const char *offered, const char *mine) {
-    return offered && offered[0] && mine && strcmp(mine, "dev") != 0 && strcmp(offered, mine) != 0;
+    return offered && offered[0] && mine && strncmp(mine, "dev", 3) != 0 && strcmp(offered, mine) != 0;
 }
 
 int update_check(Api *a, UpdateInfo *out) {

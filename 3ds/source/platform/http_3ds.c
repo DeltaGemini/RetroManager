@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "http.h"
+#include "http_3ds.h"
 
 static char last_error[160];
 const char *http_error(void) { return last_error; }
@@ -17,43 +18,19 @@ static int fail(const char *why, Result rc) {
 
 #define CHUNK (64 * 1024)
 
-/* A flat JSON object of string values ({"a":"b"}) as form fields, for the fallback below. Returns the number of fields. */
-static int form_fields(const char *json, char names[][32], char values[][160], int max) {
-    int n = 0;
-    const char *p = json;
-    while (n < max && (p = strchr(p, '"'))) {
-        char *dst[2] = {names[n], values[n]};
-        size_t cap[2] = {32, 160};
-        values[n][0] = 0;
-        for (int k = 0; k < 2; k++) {
-            if (k == 1) {
-                p = strchr(p, ':');
-                if (!p) return n;
-                p++;
-                while (*p == ' ') p++;
-                if (*p != '"') break;
-            }
-            p++;
-            size_t i = 0;
-            while (*p && *p != '"') {
-                if (*p == '\\' && p[1]) p++;
-                if (i + 1 < cap[k]) dst[k][i++] = *p;
-                p++;
-            }
-            dst[k][i] = 0;
-            if (*p) p++;
-        }
-        n++;
-    }
-    return n;
-}
+/* The shared memory is where a POST or PUT body is handed to the HTTP service: 0 only works for GET, and every sign-in failed. */
+static Result init_rc = -1;
+static int started;
+void http_3ds_init(void) { init_rc = httpcInit(0x10000); started = R_SUCCEEDED(init_rc); }
+void http_3ds_exit(void) { if (started) httpcExit(); started = 0; }
 
-static int perform(HttpReq *req, int as_form) {
+int http_perform(HttpReq *req) {
     HTTPC_RequestMethod method = HTTPC_METHOD_GET;
     if (req->method && !strcmp(req->method, "POST")) method = HTTPC_METHOD_POST;
     else if (req->method && !strcmp(req->method, "PUT")) method = HTTPC_METHOD_PUT;
 
     req->status = 0;
+    if (!started) return fail("The network service did not start", init_rc);
     httpcContext ctx;
     Result rc = httpcOpenContext(&ctx, method, req->url, 0);   /* 0: not through a proxy set in the console's connection settings: the server is on the home network */
     if (R_FAILED(rc)) return fail("Can't start a request", rc);
@@ -66,17 +43,14 @@ static int perform(HttpReq *req, int as_form) {
         httpcAddRequestHeaderField(&ctx, "Range", range);
     }
     u32 *copy = NULL;   /* the service wants the body as words: a heap copy, padded and aligned */
-    if (req->body && !as_form) {
+    if (req->body) {
         size_t len = strlen(req->body);
         copy = calloc(1, len + 4);
         if (!copy) { httpcCloseContext(&ctx); return fail("Out of memory", 0); }
         memcpy(copy, req->body, len);
-        httpcAddRequestHeaderField(&ctx, "Content-Type", "application/json");
-        httpcAddPostDataRaw(&ctx, copy, (u32)len);
-    } else if (req->body) {
-        static char names[8][32], values[8][160];
-        int n = form_fields(req->body, names, values, 8);
-        for (int i = 0; i < n; i++) httpcAddPostDataAscii(&ctx, names[i], values[i]);
+        rc = httpcAddRequestHeaderField(&ctx, "Content-Type", "application/json");
+        if (R_SUCCEEDED(rc)) rc = httpcAddPostDataRaw(&ctx, copy, (u32)len);
+        if (R_FAILED(rc)) { free(copy); httpcCloseContext(&ctx); return fail("Couldn't attach the request body", rc); }
     }
 
     rc = httpcBeginRequest(&ctx);
@@ -114,12 +88,4 @@ static int perform(HttpReq *req, int as_form) {
     httpcCloseContext(&ctx);
     if (stopped) return fail("stopped", 0);
     return result;
-}
-
-/* A POST/PUT body goes as raw JSON first. If the console's HTTP service refuses that before any answer, the same fields go
-   again as a form, which the server also reads: one try for the user, two for the console. */
-int http_perform(HttpReq *req) {
-    int rc = perform(req, 0);
-    if (rc && req->body && req->status == 0) rc = perform(req, 1);
-    return rc;
 }
