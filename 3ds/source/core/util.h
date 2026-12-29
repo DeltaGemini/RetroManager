@@ -32,4 +32,8 @@ void path_parent(char *out, size_t out_size, const char *path);
 /* dir + "/" + name, without doubling a slash ("sdmc:/" + "roms" -> "sdmc:/roms"). */
 void path_join(char *out, size_t out_size, const char *dir, const char *name);
 
+/* Where a texel goes in a GPU texture of width `tw` (a multiple of 8): the texture is stored in 8x8 tiles, each in Z order, tiles
+   left to right and then upwards, and `row` counts from the BOTTOM of the picture (v = 0). In texels, not bytes. */
+size_t tex_tile_offset(unsigned tw, unsigned x, unsigned row);
+
 #endif

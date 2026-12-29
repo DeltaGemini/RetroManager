@@ -1,4 +1,5 @@
 #include "gfx.h"
+#include "../core/util.h"
 
 #include <jpeglib.h>
 #include <setjmp.h>
@@ -140,49 +141,50 @@ int pic_load_jpeg(Pic *p, const unsigned char *data, size_t len) {
     JpegErr err;
     cinfo.err = jpeg_std_error(&err.pub);
     err.pub.error_exit = jpeg_fail;
-    u32 *pixels = NULL;
     unsigned char *row = NULL;
+    int have_tex = 0;
     if (setjmp(err.jump)) {
         jpeg_destroy_decompress(&cinfo);
         free(row);
-        if (pixels) linearFree(pixels);
+        if (have_tex) C3D_TexDelete(&p->tex);
+        memset(p, 0, sizeof *p);
         return -1;
     }
     jpeg_create_decompress(&cinfo);
     jpeg_mem_src(&cinfo, data, len);
     jpeg_read_header(&cinfo, TRUE);
     cinfo.out_color_space = JCS_RGB;
-    /* the GPU takes textures up to 1024 wide, but ours are small: shrink anything past 256 */
+    /* the GPU takes textures up to 1024, but ours are small: shrink anything past 256 either way */
     cinfo.scale_num = 1;
     cinfo.scale_denom = 1;
-    while (cinfo.image_width / cinfo.scale_denom > 256 && cinfo.scale_denom < 8) cinfo.scale_denom *= 2;
+    while ((cinfo.image_width / cinfo.scale_denom > 256 || cinfo.image_height / cinfo.scale_denom > 256) && cinfo.scale_denom < 8) cinfo.scale_denom *= 2;
     jpeg_start_decompress(&cinfo);
     unsigned w = cinfo.output_width, h = cinfo.output_height;
-    if (w > 256 || h > 256 || !w || !h) { jpeg_abort_decompress(&cinfo); jpeg_destroy_decompress(&cinfo); return -1; }
+    if (w > 512 || h > 512 || !w || !h) { jpeg_abort_decompress(&cinfo); jpeg_destroy_decompress(&cinfo); return -1; }
     unsigned tw = pow2_at_least(w), th = pow2_at_least(h);
-    pixels = linearAlloc((size_t)tw * th * 4);
+    if (!C3D_TexInit(&p->tex, (u16)tw, (u16)th, GPU_RGBA8)) { jpeg_abort_decompress(&cinfo); jpeg_destroy_decompress(&cinfo); return -1; }
+    have_tex = 1;
     row = malloc((size_t)w * 3);
-    if (!pixels || !row) longjmp(err.jump, 1);
-    memset(pixels, 0, (size_t)tw * th * 4);
+    if (!row) longjmp(err.jump, 1);
+    /* The texture is filled by the CPU, in the GPU's own order (tiles, Z order), with the top of the picture at the top of the
+       texture (the highest row: v = 1). A display transfer from a plain buffer left it upside down and cut off. */
+    u32 *texels = (u32 *)p->tex.data;
+    memset(texels, 0, (size_t)tw * th * 4);
     while (cinfo.output_scanline < h) {
         unsigned y = cinfo.output_scanline;
         JSAMPROW rp = row;
         jpeg_read_scanlines(&cinfo, &rp, 1);
+        unsigned tex_row = th - 1 - y;
         for (unsigned x = 0; x < w; x++)
-            pixels[y * tw + x] = ((u32)row[x * 3] << 24) | ((u32)row[x * 3 + 1] << 16) | ((u32)row[x * 3 + 2] << 8) | 0xFF;
+            texels[tex_tile_offset(tw, x, tex_row)] = ((u32)row[x * 3] << 24) | ((u32)row[x * 3 + 1] << 16) | ((u32)row[x * 3 + 2] << 8) | 0xFF;
     }
     jpeg_finish_decompress(&cinfo);
     jpeg_destroy_decompress(&cinfo);
     free(row);
-
-    if (!C3D_TexInit(&p->tex, (u16)tw, (u16)th, GPU_RGBA8)) { linearFree(pixels); return -1; }
+    row = NULL;
+    GSPGPU_FlushDataCache(p->tex.data, tw * th * 4);
     C3D_TexSetFilter(&p->tex, GPU_LINEAR, GPU_LINEAR);
-    GSPGPU_FlushDataCache(pixels, tw * th * 4);
-    C3D_SyncDisplayTransfer(pixels, GX_BUFFER_DIM(tw, th), (u32 *)p->tex.data, GX_BUFFER_DIM(tw, th),
-        GX_TRANSFER_FLIP_VERT(1) | GX_TRANSFER_OUT_TILED(1) | GX_TRANSFER_RAW_COPY(0) |
-        GX_TRANSFER_IN_FORMAT(GX_TRANSFER_FMT_RGBA8) | GX_TRANSFER_OUT_FORMAT(GX_TRANSFER_FMT_RGBA8) |
-        GX_TRANSFER_SCALING(GX_TRANSFER_SCALE_NO));
-    linearFree(pixels);
+
     p->sub.width = (u16)w;
     p->sub.height = (u16)h;
     p->sub.left = 0.0f;

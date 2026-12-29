@@ -115,3 +115,9 @@ void path_join(char *out, size_t out_size, const char *dir, const char *name) {
     size_t n = strlen(dir);
     snprintf(out, out_size, "%s%s%s", dir, n && dir[n - 1] == '/' ? "" : "/", name);
 }
+
+size_t tex_tile_offset(unsigned tw, unsigned x, unsigned row) {
+    unsigned px = x & 7, py = row & 7;
+    unsigned z = (px & 1) | ((py & 1) << 1) | ((px & 2) << 1) | ((py & 2) << 2) | ((px & 4) << 2) | ((py & 4) << 3);
+    return ((size_t)(row >> 3) * (tw >> 3) + (x >> 3)) * 64 + z;
+}

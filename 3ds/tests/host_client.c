@@ -98,6 +98,17 @@ int main(int argc, char **argv) {
     CHECK(!sysinfo_for("n64")->runs_well && !sysinfo_for("neogeo")->runs_well && !sysinfo_for("arcade")->runs_well && !sysinfo_for("segacd")->runs_well);
     CHECK(!sysinfo_for("something-new")->runs_well && !sysinfo_for("")->runs_well && sysinfo_for("snes")->year == 1990 && !strcmp(sysinfo_for("gba")->maker, "Nintendo"));
 
+    /* the GPU's texture layout: 8x8 tiles in Z order, tiles left to right then upwards */
+    CHECK(tex_tile_offset(32, 0, 0) == 0 && tex_tile_offset(32, 1, 0) == 1 && tex_tile_offset(32, 0, 1) == 2 && tex_tile_offset(32, 2, 0) == 4 &&
+          tex_tile_offset(32, 7, 7) == 63 && tex_tile_offset(32, 8, 0) == 64 && tex_tile_offset(32, 0, 8) == 4 * 64 && tex_tile_offset(32, 31, 15) == 7 * 64 + 63);
+    {
+        static char seen[64 * 32];
+        int ok = 1;
+        for (unsigned y = 0; y < 32; y++)
+            for (unsigned x = 0; x < 64; x++) { size_t o = tex_tile_offset(64, x, y); if (o >= sizeof seen || seen[o]) ok = 0; else seen[o] = 1; }
+        CHECK(ok);
+    }
+
     Api api;
     api_init(&api, argv[1], "");
     CHECK(api_health(&api) == API_OK);
