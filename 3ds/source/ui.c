@@ -15,7 +15,7 @@
 #include "core/util.h"
 #include "platform/gfx.h"
 
-#define APP_VERSION "0.1.1"
+#define APP_VERSION "0.1.2"
 #define CONFIG_DIR "sdmc:/3ds/retromanager"
 #define CONFIG_PATH CONFIG_DIR "/config.ini"
 

@@ -515,3 +515,9 @@ def test_thumb_can_be_a_jpeg_and_games_can_be_brief(client, root):
     # (other tests measure the thumbnail folder and the media: leave both as they were)
     shutil.rmtree(box)
     shutil.rmtree(THUMB_DIR, ignore_errors=True)
+
+
+def test_login_reads_a_form_body_too(client):
+    """The 3DS app falls back to a form when its console refuses a raw body."""
+    r = client.post("/api/accounts/login", data={"profile": "nobody-here"})
+    assert r.status_code == 404 and r.get_json()["error"] == "Unknown profile"

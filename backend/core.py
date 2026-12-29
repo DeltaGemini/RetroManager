@@ -329,7 +329,11 @@ _shelf_cache = {"value": None, "time": 0.0}
 
 def _request_json():
     """Parse the JSON body even when the Content-Type header is missing."""
-    return request.get_json(force=True, silent=True) or {}
+    data = request.get_json(force=True, silent=True)
+    if not data:
+        # the 3DS app's fallback when its console refuses a raw body: the same fields as a form
+        data = request.form.to_dict() if request.form else {}
+    return data or {}
 
 
 def _request_rom_file(data):
