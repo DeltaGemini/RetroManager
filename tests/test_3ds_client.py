@@ -5,6 +5,8 @@ backend and the throwaway library from conftest.py. What only the 3DS has (the
 screens, its HTTP service, pictures) is built by CI with devkitARM instead.
 """
 
+import hashlib
+import json
 import shutil
 import subprocess
 import threading
@@ -34,7 +36,25 @@ def test_the_3ds_apps_core_works_against_the_server(tmp_path, root):
     try:
         scratch = tmp_path / "card"
         scratch.mkdir()
-        run = subprocess.run([str(binary), f"http://127.0.0.1:{server.server_port}", str(scratch)], capture_output=True, text=True, timeout=120)
+        base = [str(binary), f"http://127.0.0.1:{server.server_port}", str(scratch)]
+        run = subprocess.run(base, capture_output=True, text=True, timeout=120)
+        assert run.returncode == 0, run.stdout + run.stderr
+        # a server that has 3DS builds to offer (the files the release puts in app/3ds/)
+        from backend.core import FRONTEND_DIR
+        folder = Path(FRONTEND_DIR) / "app" / "3ds"
+        folder.mkdir(parents=True, exist_ok=True)
+        try:
+            cia = b"CIADATA" + bytes(range(256)) * 400
+            (folder / "RetroManager3DS.cia").write_bytes(cia)
+            (folder / "RetroManager3DS.3dsx").write_bytes(b"3DSXDATA")
+            (folder / "version.json").write_text(json.dumps({"name": "9.9.9",
+                "cia": {"size": len(cia), "sha256": hashlib.sha256(cia).hexdigest()},
+                "3dsx": {"size": 8, "sha256": "0" * 64}}))
+            second = tmp_path / "card2"
+            second.mkdir()
+            run = subprocess.run([*base[:2], str(second), "with-builds"], capture_output=True, text=True, timeout=120)
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
     finally:
         server.shutdown()
     assert run.returncode == 0, run.stdout + run.stderr

@@ -99,6 +99,7 @@ AccessControlInfo:
     WaitSynchronizationN: 37
   ServiceAccessControl:
    - APT:U
+   - am:net
    - ac:u
    - cfg:u
    - fs:USER

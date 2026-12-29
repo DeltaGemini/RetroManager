@@ -12,10 +12,14 @@
 #include "core/config.h"
 #include "core/fetch.h"
 #include "core/fs.h"
+#include "core/update.h"
 #include "core/util.h"
 #include "platform/gfx.h"
+#include "platform/update_3ds.h"
 
-#define APP_VERSION "0.1.2"
+#ifndef APP_VERSION
+#define APP_VERSION "dev"
+#endif
 #define CONFIG_DIR "sdmc:/3ds/retromanager"
 #define CONFIG_PATH CONFIG_DIR "/config.ini"
 
@@ -121,6 +125,8 @@ static int ask_text(const char *hint, const char *initial, char *out, size_t siz
 
 /* ================= a list on the bottom screen ================= */
 
+static int quit_requested;   /* set after a .3dsx update: every screen unwinds so the app can quit and the new one start */
+
 enum { LIST_CHOSEN, LIST_BACK, LIST_KEY, LIST_QUIT /* the system is closing the app (HOME menu) */ };
 
 #define ROW_H 26
@@ -174,7 +180,7 @@ static int list_run(ListView *v, ListPos *p, u32 *key) {
         list_clamp(v, p);
         if (in.down & KEY_A && v->count) chosen = p->sel;
 
-        if (!gfx_begin()) return LIST_QUIT;
+        if (quit_requested || !gfx_begin()) return LIST_QUIT;
         gfx_top();
         if (v->top) v->top(v->ctx, v->count ? p->sel : -1);
         gfx_bottom();
@@ -611,6 +617,69 @@ static int browse_folder(const char *title, const char *start, char *out, size_t
     return chosen;
 }
 
+/* ================= updates ================= */
+
+static char self_path[256];
+
+static void download_progress(void *user, long long got, long long total) {
+    static long long last;
+    (void)user;
+    if (got - last < 32 * 1024 && got < total) return;
+    last = got;
+    char line[64];
+    snprintf(line, sizeof line, "%lld of %lld KB", got / 1024, total / 1024);
+    frame_message("Updating", "Downloading the update...", line);
+}
+
+/* Looks on the server for a newer build and offers it. `manual`: say so when there's nothing (or nothing to be had). */
+static void check_for_update(int manual) {
+    UpdateInfo info;
+    if (!manual && !strcmp(APP_VERSION, "dev")) return;
+    busy("Looking for an update...");
+    if (update_check(&api, &info)) {
+        if (manual) message_box("Update", api.error, C_BAD);
+        return;
+    }
+    if (!update_wanted(info.name, APP_VERSION)) {
+        if (manual) {
+            char line[120];
+            snprintf(line, sizeof line, "You have %s, and the server has %s: nothing newer.", APP_VERSION, info.name);
+            message_box("Update", line, C_TEXT);
+        }
+        return;
+    }
+    int as_title = update_running_as_title();
+    char text[300];
+    snprintf(text, sizeof text, "Version %s is on your server (this is %s). Update now? A: update   B: later\n\nThe app is replaced only after the whole file has arrived and checked out.", info.name, APP_VERSION);
+    if (!message_box("Update available", text, C_TEXT)) return;
+
+    char tmp[] = CONFIG_DIR "/update.tmp";
+    mkdir(CONFIG_DIR, 0777);
+    frame_message("Updating", "Downloading the update...", NULL);
+    if (update_download(&api, &info, as_title ? "cia" : "3dsx", tmp, download_progress, NULL)) {
+        message_box("Update", api.error, C_BAD);
+        return;
+    }
+    char err[160] = "";
+    frame_message("Updating", as_title ? "Installing..." : "Replacing the app...", "Don't switch the console off.");
+    int rc = as_title ? update_install_cia(tmp, err, sizeof err) : update_install_3dsx(tmp, self_path, err, sizeof err);
+    remove(tmp);
+    if (rc) {
+        char why[240];
+        snprintf(why, sizeof why, "%s\n\nNothing was changed: the app you have still works.", err);
+        message_box("Update", why, C_BAD);
+        return;
+    }
+    if (as_title) {
+        message_box("Updated", "Installed. Close this app and open it again from the HOME menu to use the new version.", C_GOOD);
+    } else if (update_restart_self() == 0) {
+        message_box("Updated", "Done. The new version starts when you press A.", C_GOOD);
+        quit_requested = 1;
+    } else {
+        message_box("Updated", "Done. Close this app and start it again to use the new version.", C_GOOD);
+    }
+}
+
 /* ================= settings ================= */
 
 static void settings_row(void *ctx, int i, char *label, size_t ls, char *note, size_t ns) {
@@ -622,7 +691,8 @@ static void settings_row(void *ctx, int i, char *label, size_t ls, char *note, s
     case 1: snprintf(label, ls, "Signed in: %s", who[0] ? who : (cfg.cookie[0] ? "yes" : "no")); break;
     case 2: snprintf(label, ls, "Games folder: %s", cfg.roms_root); break;
     case 3: snprintf(label, ls, "Saves folder: %s", cfg.saves_root[0] ? cfg.saves_root : "beside the games (saves/)"); break;
-    default: snprintf(label, ls, "RetroManager 3DS %s", APP_VERSION); break;
+    case 4: snprintf(label, ls, "Check for an update"); snprintf(note, ns, "%s", APP_VERSION); break;
+    default: snprintf(label, ls, "About RetroManager 3DS %s", APP_VERSION); break;
     }
 }
 
@@ -638,7 +708,7 @@ static int choose_server(void) {
     busy("Looking for RetroManager...");
     if (api_health(&probe)) {
         char why[480];
-        snprintf(why, sizeof why, "%s\n\nAsked: %s/api/health\n(app %s)\nAn error answer usually comes from another program or a proxy on that address: check the port (RetroManager's is 5000).", probe.error, server, APP_VERSION);
+        snprintf(why, sizeof why, "%.200s\n\nAsked: %.100s/api/health\n(app %.20s)\nAn error answer usually comes from another program or a proxy on that address: check the port (RetroManager's is 5000).", probe.error, server, APP_VERSION);
         message_box("Can't reach it", why, C_BAD);
         return 0;
     }
@@ -651,7 +721,7 @@ static int choose_server(void) {
 }
 
 static void settings_screen(void) {
-    ListView v = { .title = "Settings", .count = 5, .row = settings_row, .top = plain_top, .hint = "A: change   B: back" };
+    ListView v = { .title = "Settings", .count = 6, .row = settings_row, .top = plain_top, .hint = "A: change   B: back" };
     ListPos pos = { 0 };
     u32 key;
     while (list_run(&v, &pos, &key) == LIST_CHOSEN) {
@@ -671,6 +741,8 @@ static void settings_screen(void) {
                 save_config();
                 message_box("Saves folder", "Only remembered for now: this app doesn't read or write saves yet. Press X in the folder list to pick one. TWiLight Menu++ keeps DS saves in a saves/ folder beside the games, which is what 'beside the games' means.", C_TEXT);
             }
+        } else if (pos.sel == 4) {
+            check_for_update(1);
         } else {
             message_box("About", "Browses a RetroManager library over your network and fetches games to the SD card. Saves are never touched for now: leave those to Syncthing (Cargo Shuttle).", C_TEXT);
         }
@@ -742,7 +814,8 @@ static void home_screen(void) {
 
 /* ================= start ================= */
 
-void ui_run(void) {
+void ui_run(const char *self) {
+    str_copy(self_path, sizeof self_path, self);
     config_defaults(&cfg);
     config_load(&cfg, CONFIG_PATH);
     hidSetRepeatParameters(20, 5);
@@ -751,6 +824,7 @@ void ui_run(void) {
         if (!message_box("Welcome", "Let's find your RetroManager. Type its address next, like 192.168.1.10:5000, the one you use in a browser. Press B to quit.", C_TEXT)) return;
         choose_server();
     }
-    home_screen();
+    check_for_update(0);
+    if (!quit_requested) home_screen();
     for (int i = 0; i < COVER_SLOTS; i++) if (covers[i].state == 1) pic_free(&covers[i].pic);
 }
