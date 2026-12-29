@@ -98,7 +98,7 @@ int main(int argc, char **argv) {
     CHECK(!sysinfo_for("n64")->runs_well && !sysinfo_for("neogeo")->runs_well && !sysinfo_for("arcade")->runs_well && !sysinfo_for("segacd")->runs_well);
     CHECK(!sysinfo_for("something-new")->runs_well && !sysinfo_for("")->runs_well && sysinfo_for("snes")->year == 1990 && !strcmp(sysinfo_for("gba")->maker, "Nintendo"));
 
-    /* the GPU's texture layout: 8x8 tiles in Z order, tiles left to right then upwards */
+    /* the GPU's texture layout: 8x8 tiles in Z order, tiles left to right then down */
     CHECK(tex_tile_offset(32, 0, 0) == 0 && tex_tile_offset(32, 1, 0) == 1 && tex_tile_offset(32, 0, 1) == 2 && tex_tile_offset(32, 2, 0) == 4 &&
           tex_tile_offset(32, 7, 7) == 63 && tex_tile_offset(32, 8, 0) == 64 && tex_tile_offset(32, 0, 8) == 4 * 64 && tex_tile_offset(32, 31, 15) == 7 * 64 + 63);
     {
@@ -107,6 +107,22 @@ int main(int argc, char **argv) {
         for (unsigned y = 0; y < 32; y++)
             for (unsigned x = 0; x < 64; x++) { size_t o = tex_tile_offset(64, x, y); if (o >= sizeof seen || seen[o]) ok = 0; else seen[o] = 1; }
         CHECK(ok);
+    }
+    /* sampling model: a 160-high picture in a 256-high texture, drawn with top = 1, bottom = 1 - h/th. The GPU reads v = 1 at
+       memory row 0 (the first console photo showed it: padding first, then the picture upside down). */
+    {
+        unsigned h = 160, th = 256;
+        int right = 1;
+        for (unsigned screen_row = 0; screen_row < h; screen_row++) {   /* the cell's rows, top to bottom, run from v = 1 down to 1 - h/th */
+            double v = 1.0 - ((double)screen_row + 0.5) / (double)th;
+            unsigned memory_row = (unsigned)((1.0 - v) * (double)th);
+            if (tex_memory_row(screen_row, th) != memory_row) right = 0;   /* the row written where this screen row reads is picture row screen_row */
+        }
+        CHECK(right);
+        /* the layout of the first console build and PR 40 wrote picture row y to memory row th - 1 - y: reading memory rows 0..159 gave 96 blank rows, then the last 64 picture rows upside down */
+        unsigned blank = 0, strip = 0;
+        for (unsigned memory_row = 0; memory_row < h; memory_row++) { if (th - 1 - memory_row >= h) blank++; else strip++; }
+        CHECK(blank == 96 && strip == 64);
     }
 
     Api api;

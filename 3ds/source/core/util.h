@@ -32,8 +32,12 @@ void path_parent(char *out, size_t out_size, const char *path);
 /* dir + "/" + name, without doubling a slash ("sdmc:/" + "roms" -> "sdmc:/roms"). */
 void path_join(char *out, size_t out_size, const char *dir, const char *name);
 
-/* Where a texel goes in a GPU texture of width `tw` (a multiple of 8): the texture is stored in 8x8 tiles, each in Z order, tiles
-   left to right and then upwards, and `row` counts from the BOTTOM of the picture (v = 0). In texels, not bytes. */
-size_t tex_tile_offset(unsigned tw, unsigned x, unsigned row);
+/* A GPU texture is stored in 8x8 tiles, each in Z order, tiles left to right and then down from memory row 0. This is where texel
+   (x, memory row) goes, in texels, for a texture `tw` wide (a multiple of 8). */
+size_t tex_tile_offset(unsigned tw, unsigned x, unsigned mem_row);
+
+/* The memory row a picture's row y is written to. The GPU samples v = 1 at memory row 0 (the way tex3ds/citro2d textures are
+   made), so a picture drawn with subtexture top = 1, bottom = 1 - h/th has its first row in memory row 0. */
+unsigned tex_memory_row(unsigned y, unsigned th);
 
 #endif

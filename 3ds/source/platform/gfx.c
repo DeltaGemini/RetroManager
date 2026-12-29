@@ -166,15 +166,15 @@ int pic_load_jpeg(Pic *p, const unsigned char *data, size_t len) {
     have_tex = 1;
     row = malloc((size_t)w * 3);
     if (!row) longjmp(err.jump, 1);
-    /* The texture is filled by the CPU, in the GPU's own order (tiles, Z order), with the top of the picture at the top of the
-       texture (the highest row: v = 1). A display transfer from a plain buffer left it upside down and cut off. */
+    /* The texture is filled by the CPU, in the GPU's own order (tiles, Z order), the picture's first row in memory row 0, which
+       the GPU reads at v = 1 (see tex_memory_row). The display transfer's flip put it at the other end: upside down, cut off. */
     u32 *texels = (u32 *)p->tex.data;
     memset(texels, 0, (size_t)tw * th * 4);
     while (cinfo.output_scanline < h) {
         unsigned y = cinfo.output_scanline;
         JSAMPROW rp = row;
         jpeg_read_scanlines(&cinfo, &rp, 1);
-        unsigned tex_row = th - 1 - y;
+        unsigned tex_row = tex_memory_row(y, th);
         for (unsigned x = 0; x < w; x++)
             texels[tex_tile_offset(tw, x, tex_row)] = ((u32)row[x * 3] << 24) | ((u32)row[x * 3 + 1] << 16) | ((u32)row[x * 3 + 2] << 8) | 0xFF;
     }

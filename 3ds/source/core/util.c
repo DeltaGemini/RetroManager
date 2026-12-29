@@ -121,3 +121,8 @@ size_t tex_tile_offset(unsigned tw, unsigned x, unsigned row) {
     unsigned z = (px & 1) | ((py & 1) << 1) | ((px & 2) << 1) | ((py & 2) << 2) | ((px & 4) << 2) | ((py & 4) << 3);
     return ((size_t)(row >> 3) * (tw >> 3) + (x >> 3)) * 64 + z;
 }
+
+unsigned tex_memory_row(unsigned y, unsigned th) {
+    (void)th;
+    return y;
+}
