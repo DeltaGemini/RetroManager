@@ -6,7 +6,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-static C3D_RenderTarget *top_target, *bottom_target;
+static C3D_RenderTarget *top_target, *top_right, *bottom_target;
+static float slider;      /* the 3D slider this frame, 0..1 */
+static int eye;           /* 0 left, 1 right: which top-screen pass is being drawn */
+static float shift;       /* pixels added to x for what is drawn now (stereo depth), 0 on the bottom screen */
+#define DEPTH_PIXELS 5.0f /* per eye, at the slider's top and a layer of 1 */
 static C2D_TextBuf text_buf;
 static C2D_Font font;
 
@@ -16,8 +20,9 @@ int gfx_init(void) {
     if (!C2D_Init(C2D_DEFAULT_MAX_OBJECTS)) return -1;
     C2D_Prepare();
     top_target = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
+    top_right = C2D_CreateScreenTarget(GFX_TOP, GFX_RIGHT);
     bottom_target = C2D_CreateScreenTarget(GFX_BOTTOM, GFX_LEFT);
-    text_buf = C2D_TextBufNew(6144);
+    text_buf = C2D_TextBufNew(16384);   /* room for two passes of the top screen */
     font = C2D_FontLoadSystem(CFG_REGION_USA);   /* the console's own font; covers Latin, Japanese, Korean, Chinese */
     return text_buf ? 0 : -1;
 }
@@ -32,28 +37,40 @@ void gfx_exit(void) {
 
 int gfx_begin(void) {
     if (!aptMainLoop()) return 0;
+    slider = osGet3DSliderState();
+    if (slider < 0.02f) slider = 0;
+    gfxSet3D(slider > 0);
     C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
     C2D_TextBufClear(text_buf);
     return 1;
 }
 
-void gfx_top(void) {
-    C2D_TargetClear(top_target, C2D_Color32(0x12, 0x14, 0x1a, 0xff));
-    C2D_SceneBegin(top_target);
+int gfx_top_pass(int pass) {
+    if (pass >= (slider > 0 ? 2 : 1)) return 0;
+    eye = pass;
+    shift = 0;
+    C3D_RenderTarget *t = pass ? top_right : top_target;
+    C2D_TargetClear(t, C2D_Color32(0x12, 0x14, 0x1a, 0xff));
+    C2D_SceneBegin(t);
+    return 1;
 }
 
+/* What stands out is moved towards the middle for each eye: right in the left eye's picture, left in the right's. */
+void gfx_depth(float layer) { shift = (eye ? -1.0f : 1.0f) * slider * layer * DEPTH_PIXELS; }
+
 void gfx_bottom(void) {
+    shift = 0;
     C2D_TargetClear(bottom_target, C2D_Color32(0x16, 0x19, 0x21, 0xff));
     C2D_SceneBegin(bottom_target);
 }
 
 void gfx_end(void) { C3D_FrameEnd(0); }
 
-void gfx_rect(float x, float y, float w, float h, u32 color) { C2D_DrawRectSolid(x, y, 0.0f, w, h, color); }
+void gfx_rect(float x, float y, float w, float h, u32 color) { C2D_DrawRectSolid(x + shift, y, 0.0f, w, h, color); }
 
 static int draw(C2D_Text *t, float x, float y, float size, u32 color, float wrap) {
     C2D_TextOptimize(t);
-    C2D_DrawText(t, C2D_WithColor | (wrap > 0 ? C2D_WordWrap : 0), x, y, 0.5f, size, size, color, wrap);
+    C2D_DrawText(t, C2D_WithColor | (wrap > 0 ? C2D_WordWrap : 0), x + shift, y, 0.5f, size, size, color, wrap);
     return 0;
 }
 
@@ -191,5 +208,5 @@ void pic_draw_fit(const Pic *p, float x, float y, float w, float h) {
     float s = w / p->sub.width;
     if (h / p->sub.height < s) s = h / p->sub.height;
     float dw = p->sub.width * s, dh = p->sub.height * s;
-    C2D_DrawImageAt(p->img, x + (w - dw) / 2, y + (h - dh) / 2, 0.4f, NULL, s, s);
+    C2D_DrawImageAt(p->img, shift + x + (w - dw) / 2, y + (h - dh) / 2, 0.4f, NULL, s, s);
 }
