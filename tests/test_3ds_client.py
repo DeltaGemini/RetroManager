@@ -59,3 +59,14 @@ def test_the_3ds_apps_core_works_against_the_server(tmp_path, root):
         server.shutdown()
     assert run.returncode == 0, run.stdout + run.stderr
     assert "OK" in run.stdout
+
+
+def test_every_system_the_3ds_app_shows_by_default_has_a_tile_picture():
+    """The app's Console view fetches /tiles3ds/<folder>.jpg (tools/make_3ds_tiles.py) for each system tile."""
+    table = (APP / "source/core/sysinfo.c").read_text()
+    for line in table.splitlines():
+        if line.strip().startswith('{ "') and ", 1 } }" in line:
+            for folder in line.split('"')[1].split():
+                if folder in ("n3ds", "dsi", "tg16", "supergrafx", "sms", "ps1", "sfc", "genesis", "famicom", "ngc"):
+                    continue   # folder names the server may use; the web tiles are under the main one
+                assert (ROOT / "frontend" / "tiles3ds" / f"{folder}.jpg").is_file(), folder
