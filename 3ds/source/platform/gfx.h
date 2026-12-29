@@ -9,11 +9,17 @@
 #define BOT_W 320
 #define SCREEN_H 240
 
-/* A frame is: gfx_begin, gfx_top(), draw, gfx_bottom(), draw, gfx_end. gfx_begin returns 0 once the app should quit. */
+/* A frame is: gfx_begin, the top screen drawn inside FOR_TOP_EYES { ... }, gfx_bottom(), draw, gfx_end. gfx_begin returns 0 once
+   the app should quit.
+   With the console's 3D slider up, FOR_TOP_EYES runs its block twice, once per eye; with it down, once. Inside it, gfx_depth(layer)
+   sets how far what is drawn next stands out of the screen (0: in it; 1: the most; the slider scales it). The drawing must be
+   repeatable: no state changes inside. */
 int gfx_init(void);
 void gfx_exit(void);
 int gfx_begin(void);
-void gfx_top(void);
+int gfx_top_pass(int pass);   /* see FOR_TOP_EYES: 1 while there is a pass `pass` to draw, else 0 */
+#define FOR_TOP_EYES for (int gfx_pass_ = 0; gfx_top_pass(gfx_pass_); gfx_pass_++)
+void gfx_depth(float layer);
 void gfx_bottom(void);
 void gfx_end(void);
 

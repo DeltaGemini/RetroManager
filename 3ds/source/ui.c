@@ -71,9 +71,12 @@ static void input_update(void) {
 /* ================= small drawing helpers ================= */
 
 static void header(const char *title, const char *right) {
-    gfx_rect(0, 0, TOP_W, 24, C_BAR);
+    gfx_depth(0.3f);
+    gfx_rect(-16, 0, TOP_W + 32, 24, C_BAR);   /* wider than the screen: it moves sideways a little in 3D */
+    gfx_depth(0.6f);
     gfx_text(8, 3, 0.6f, C_ACCENT, title, 280);
     if (right) gfx_text(TOP_W - 8 - gfx_text_width(right, 0.5f), 5, 0.5f, C_DIM, right, 130);
+    gfx_depth(0.4f);   /* for what is drawn after the header, until it says otherwise */
 }
 
 static void bottom_hint(const char *hint) {
@@ -83,10 +86,11 @@ static void bottom_hint(const char *hint) {
 
 static void frame_message(const char *top_title, const char *line1, const char *line2) {
     if (!gfx_begin()) return;
-    gfx_top();
-    header(top_title, NULL);
-    gfx_text(20, 90, 0.7f, C_TEXT, line1, TOP_W - 40);
-    if (line2) gfx_text(20, 120, 0.5f, C_DIM, line2, TOP_W - 40);
+    FOR_TOP_EYES {
+        header(top_title, NULL);
+        gfx_text(20, 90, 0.7f, C_TEXT, line1, TOP_W - 40);
+        if (line2) gfx_text(20, 120, 0.5f, C_DIM, line2, TOP_W - 40);
+    }
     gfx_bottom();
     gfx_end();
 }
@@ -98,9 +102,10 @@ static int message_box(const char *title, const char *text, u32 colour) {
     for (;;) {
         input_update();
         if (!gfx_begin()) return 0;
-        gfx_top();
-        header(title, NULL);
-        gfx_paragraph(16, 40, TOP_W - 32, 0.6f, colour, text, 8);
+        FOR_TOP_EYES {
+            header(title, NULL);
+            gfx_paragraph(16, 40, TOP_W - 32, 0.6f, colour, text, 8);
+        }
         gfx_bottom();
         bottom_hint("A: OK");
         gfx_end();
@@ -181,8 +186,9 @@ static int list_run(ListView *v, ListPos *p, u32 *key) {
         if (in.down & KEY_A && v->count) chosen = p->sel;
 
         if (quit_requested || !gfx_begin()) return LIST_QUIT;
-        gfx_top();
-        if (v->top) v->top(v->ctx, v->count ? p->sel : -1);
+        FOR_TOP_EYES {
+            if (v->top) v->top(v->ctx, v->count ? p->sel : -1);
+        }
         gfx_bottom();
         gfx_rect(0, 0, BOT_W, 24, C_BAR);
         gfx_text(8, 3, 0.55f, C_TEXT, v->title, BOT_W - 90);
@@ -261,9 +267,11 @@ static const char *status_label(const char *s) {
 static void draw_game_top(const Game *g, const Details *d, int may_load, const char *extra) {
     header(g->system_label[0] ? g->system_label : "RetroManager", who[0] ? who : NULL);
     const Pic *pic = cover_get(g->art, may_load);
+    gfx_depth(1.0f);   /* the box art stands out the most */
     gfx_rect(8, 32, 160, 200, COL(0x0c, 0x0e, 0x13));
     if (pic) pic_draw_fit(pic, 8, 32, 160, 200);
     else gfx_text(24, 120, 0.5f, C_DIM, g->art[0] ? (may_load ? "No picture" : "...") : "No picture", 130);
+    gfx_depth(0.5f);
     gfx_paragraph(180, 32, 212, 0.6f, C_TEXT, g->name, 2);
     char line[160];
     float y = 76;
@@ -348,16 +356,19 @@ static int fetch_progress(void *user, long long done, long long total, const cha
     if (now - last < 120) return 0;
     last = now;
     if (!gfx_begin()) return 1;
-    gfx_top();
-    header("Fetching", NULL);
     char a[32], b[32], line[96];
     format_size(a, sizeof a, done);
     format_size(b, sizeof b, total);
     snprintf(line, sizeof line, "%s of %s", a, b);
-    gfx_text(20, 70, 0.6f, C_TEXT, file, TOP_W - 40);
-    gfx_rect(20, 110, TOP_W - 40, 18, C_ROW);
-    gfx_rect(20, 110, total > 0 ? (float)(TOP_W - 40) * (float)done / (float)total : 0, 18, C_ACCENT);
-    gfx_text(20, 136, 0.55f, C_DIM, line, TOP_W - 40);
+    FOR_TOP_EYES {
+        header("Fetching", NULL);
+        gfx_text(20, 70, 0.6f, C_TEXT, file, TOP_W - 40);
+        gfx_depth(0.8f);
+        gfx_rect(20, 110, TOP_W - 40, 18, C_ROW);
+        gfx_rect(20, 110, total > 0 ? (float)(TOP_W - 40) * (float)done / (float)total : 0, 18, C_ACCENT);
+        gfx_depth(0.4f);
+        gfx_text(20, 136, 0.55f, C_DIM, line, TOP_W - 40);
+    }
     gfx_bottom();
     bottom_hint("Hold B to stop. What arrived is kept.");
     gfx_end();

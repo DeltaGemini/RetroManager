@@ -4,6 +4,8 @@ Each version's big changes, then the bugs found and fixed since the version befo
 
 ## Unreleased
 
+- The 3DS app uses the 3D slider: on the top screen the cover stands out of the screen, with the header and text a little in front; slider down, it is flat as before.
+
 - The 3DS app updates itself: released builds carry the release's version, the image serves them from `/app/3ds/`, and the app offers a newer one on start (or under Settings), downloads it, checks its SHA-256 and installs it (a `.cia` through the title installer, a `.3dsx` over itself, keeping the old one).
 
 - 3DS app: signing in works on a console. The console's HTTP service was started without the memory a POST body is passed in (so only GETs worked); it now is. A failed sign-in is shown once, with the app version, and the profile list comes back to try again.
