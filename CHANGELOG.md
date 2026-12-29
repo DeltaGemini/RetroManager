@@ -2,24 +2,21 @@
 
 Each version's big changes, then the bugs found and fixed since the version before. A release's page on GitHub shows its section of this file (`.github/workflows/release.yml`), so a version is tagged only once its section is here.
 
-## Unreleased
-
-- The 3DS app's home screen is now a Console view (rows of tiles: something to play, your lists, systems, settings; covers in a grid per system) instead of lists, with the system tiles' artwork, and shows only the systems a New 3DS runs well unless told to show all (Y, or Settings).
-
-- The 3DS app uses the 3D slider: on the top screen the cover stands out of the screen, with the header and text a little in front; slider down, it is flat as before.
-
-- The 3DS app updates itself: released builds carry the release's version, the image serves them from `/app/3ds/`, and the app offers a newer one on start (or under Settings), downloads it, checks its SHA-256 and installs it (a `.cia` through the title installer, a `.3dsx` over itself, keeping the old one).
-
-- 3DS app: signing in works on a console. The console's HTTP service was started without the memory a POST body is passed in (so only GETs worked); it now is. A failed sign-in is shown once, with the app version, and the profile list comes back to try again.
+## 2.11.0 (29 December 2026)
 
 ### Big changes
 
-1. **A Nintendo 3DS app** (`3ds/`, a `.3dsx` for the Homebrew Launcher, built by CI): browse the library on the 3DS's two screens (cover and details on top, a touch list below): Continue playing, Recently added, Playing, Backlog, Favourites and collections, then every system. Search a list, mark favourites and play status, and **fetch** a game to the SD card (`roms/<system>/`, as the phone app does into RetroArch's folder), carrying on from where a cut-off download got to. It never overwrites a different file and never touches saves. It works over plain `http` on your own network, and with login on it signs in as a profile. See `3ds/README.md`.
+1. **A Nintendo 3DS app** (`3ds/`, a `.3dsx` for the Homebrew Launcher and a `.cia` to install), attached to the release. It is a client of the server's API, not a web view, and works over plain `http` on your own network (with login on, it signs in as a profile).
+   - **Console view**: the home screen is rows of tiles (Something to play, your lists as covers, Systems with their artwork, Settings) and a grid of covers for each system. By default only the systems a New 3DS runs well are shown; Y (or Settings) shows all.
+   - **Browse**: Continue playing, Recently added, Playing, Backlog, Favourites and collections, then every system. Search a list, mark favourites and play status.
+   - **Fetch** a game to the SD card (`roms/<system>/`, as the phone app does into RetroArch's folder), carrying on from where a cut-off download got to. It never overwrites a different file and never touches saves.
+   - **3D**: on the top screen the cover stands out of the screen, scaled by the 3D slider; slider down, it is flat.
+   - **Updates itself**: the app offers a newer version on start (or under Settings), downloads it, checks its SHA-256 and installs it (a `.cia` through the title installer, a `.3dsx` over itself, keeping the old one). The first install is by hand; see `3ds/README.md`.
+2. **For the 3DS app, the server can send smaller pictures**: `/api/thumb/<height>/...` takes `?fmt=jpg` (a JPEG, for clients that can't read WebP), and `/api/systems/<system>/games` takes `?brief=1` (just what a list shows, a fraction of the size). The image also serves the app's builds from `/app/3ds/` and the system tiles' artwork as small JPEGs from `/tiles3ds/`.
 
 ### Small changes
 
-- **3DS app**: the games folder and a saves folder are chosen in Settings by browsing the SD card; closing the app from the HOME menu no longer hangs.
-- `/api/thumb/<height>/...` takes `?fmt=jpg` (a JPEG, for clients that can't read WebP), and `/api/systems/<system>/games` takes `?brief=1` (just what a list shows, a fraction of the size).
+- The 3DS app's games folder and saves folder are chosen in Settings by browsing the SD card.
 
 ## 2.10.0 (27 December 2026)
 
