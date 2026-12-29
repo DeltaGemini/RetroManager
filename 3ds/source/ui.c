@@ -223,7 +223,7 @@ static int list_run(ListView *v, ListPos *p, u32 *key) {
 
 /* ================= covers ================= */
 
-#define COVER_SLOTS 12
+#define COVER_SLOTS 24   /* covers, and the pictures on system tiles ("tile:<folder>") */
 
 typedef struct {
     char art[256];
@@ -253,7 +253,10 @@ static const Pic *cover_get(const char *art, int may_load) {
     char url[1024];
     unsigned char *data;
     size_t len;
-    if (!api_art_url(&api, art, url, sizeof url) && api_fetch(&api, url, &data, &len, 2 * 1024 * 1024) == API_OK) {
+    int have_url = 0;
+    if (!strncmp(art, "tile:", 5)) have_url = snprintf(url, sizeof url, "%s/tiles3ds/%.100s.jpg", api.server, art + 5) < (int)sizeof url;   /* the server's drawn tiles, as small JPEGs (tools/make_3ds_tiles.py) */
+    else have_url = !api_art_url(&api, art, url, sizeof url);
+    if (have_url && api_fetch(&api, url, &data, &len, 2 * 1024 * 1024) == API_OK) {
         if (!pic_load_jpeg(&oldest->pic, data, len)) oldest->state = 1;
         free(data);
     }
@@ -915,16 +918,23 @@ static u32 family_colour(SysFamily f) {
     }
 }
 
+/* "Nintendo Game Boy Advance" on a tile that already says who made it: just "Game Boy Advance" */
+static const char *short_label(const System *s, const SysInfo *info) {
+    size_t n = strlen(info->maker);
+    if (n && !strncmp(s->label, info->maker, n) && s->label[n] == ' ' && s->label[n + 1]) return s->label + n + 1;
+    return s->label;
+}
+
 static void tile_system(const System *s, float x, float y, float size, int selected) {
     const SysInfo *info = sysinfo_for(s->name);
     u32 base = family_colour(info->family);
     draw_tile_frame(x, y, size, selected, base);
+    char art[120];
+    snprintf(art, sizeof art, "tile:%s", s->name);
+    const Pic *pic = tile_cover(art);
+    if (pic) pic_draw_fit(pic, x, y, size, size);
     gfx_rect(x, y + size - 20, size, 20, C_BAR);
-    gfx_paragraph(x + 4, y + 6, size - 8, 0.5f, COL(0xff, 0xff, 0xff), s->label, 3);
-    char line[48] = "";
-    if (info->maker[0] && info->year) snprintf(line, sizeof line, "%s %d", info->maker, info->year);
-    else if (info->maker[0]) snprintf(line, sizeof line, "%s", info->maker);
-    if (line[0]) gfx_text(x + 4, y + size - 16, 0.34f, COL(0xe8, 0xea, 0xf0), line, size - 8);
+    gfx_text(x + 4, y + size - 17, 0.4f, COL(0xff, 0xff, 0xff), short_label(s, info), size - 8);
 }
 
 static void tile_game(const Game *g, float x, float y, float size, int selected) {
@@ -947,12 +957,16 @@ static void top_system(const System *s) {
     header("Systems", who[0] ? who : NULL);
     gfx_depth(1.0f);
     gfx_rect(8, 32, 160, 200, family_colour(info->family));
-    gfx_rect(8, 150, 160, 82, C_BAR);
-    gfx_paragraph(16, 44, 144, 0.75f, COL(0xff, 0xff, 0xff), s->label, 3);
+    char art[120];
+    snprintf(art, sizeof art, "tile:%s", s->name);
+    const Pic *pic = cover_get(art, tiles_stable > 3);
+    if (pic) pic_draw_fit(pic, 8, 32, 160, 160);
+    gfx_rect(8, 192, 160, 40, C_BAR);
+    gfx_text(16, 196, 0.5f, COL(0xff, 0xff, 0xff), short_label(s, info), 144);
     char line[96] = "";
     if (info->maker[0] && info->year) snprintf(line, sizeof line, "%s \xC2\xB7 %d", info->maker, info->year);
     else if (info->maker[0]) snprintf(line, sizeof line, "%s", info->maker);
-    if (line[0]) gfx_text(16, 206, 0.45f, COL(0xe8, 0xea, 0xf0), line, 144);
+    if (line[0]) gfx_text(16, 214, 0.4f, COL(0xe8, 0xea, 0xf0), line, 144);
     gfx_depth(0.5f);
     char games[48];
     snprintf(games, sizeof games, "%d %s", s->games, s->games == 1 ? "game" : "games");

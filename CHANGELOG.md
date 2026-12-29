@@ -4,7 +4,7 @@ Each version's big changes, then the bugs found and fixed since the version befo
 
 ## Unreleased
 
-- The 3DS app's home screen is now a Console view (rows of tiles: something to play, your lists, systems, settings; covers in a grid per system) instead of lists, and shows only the systems a New 3DS runs well unless told to show all (Y, or Settings).
+- The 3DS app's home screen is now a Console view (rows of tiles: something to play, your lists, systems, settings; covers in a grid per system) instead of lists, with the system tiles' artwork, and shows only the systems a New 3DS runs well unless told to show all (Y, or Settings).
 
 - The 3DS app uses the 3D slider: on the top screen the cover stands out of the screen, with the header and text a little in front; slider down, it is flat as before.
 

@@ -53,7 +53,7 @@ CI also builds a `.cia` (install it with FBI) with makerom, kept with the run as
 
 ## Console view
 
-The home screen is the web app's Console page for two screens: rows of tiles on the touch screen (Something to play, your lists as covers, Systems as coloured tiles with maker and year, then Settings), the chosen tile large on top. Left/right choose, up/down change row, A opens, B goes back, L/R page, Y shows all systems or only those that run well; touch works too (tap to choose, tap again to open, drag along a row or up and down). A system opens as a grid of covers (X search, Y favourite). By default only systems a New 3DS runs well are shown (`core/sysinfo.c`): 3DS, DS/DSi, GBA, GB, GBC, NES, SNES, Mega Drive, Master System, Game Gear, PC Engine, Neo Geo Pocket, WonderSwan and PS1.
+The home screen is the web app's Console page for two screens: rows of tiles on the touch screen (Something to play, your lists as covers, Systems as coloured tiles with maker and year, then Settings), the chosen tile large on top. Left/right choose, up/down change row, A opens, B goes back, L/R page, Y shows all systems or only those that run well; touch works too (tap to choose, tap again to open, drag along a row or up and down). The pictures on system tiles are the web page's own artwork, as small JPEGs the server serves from `/tiles3ds/` (made from `frontend/tiles/` by `tools/make_3ds_tiles.py`; run it again when tiles change). A system opens as a grid of covers (X search, Y favourite). By default only systems a New 3DS runs well are shown (`core/sysinfo.c`): 3DS, DS/DSi, GBA, GB, GBC, NES, SNES, Mega Drive, Master System, Game Gear, PC Engine, Neo Geo Pocket, WonderSwan and PS1.
 
 ## 3D
 
