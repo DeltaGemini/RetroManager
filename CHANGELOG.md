@@ -6,7 +6,7 @@ Each version's big changes, then the bugs found and fixed since the version befo
 
 - The 3DS app updates itself: released builds carry the release's version, the image serves them from `/app/3ds/`, and the app offers a newer one on start (or under Settings), downloads it, checks its SHA-256 and installs it (a `.cia` through the title installer, a `.3dsx` over itself, keeping the old one).
 
-- 3DS app 0.1.2: signing in no longer fails with the console's "No answer": the request body is sent aligned, and if the console's HTTP service still refuses it, again as a form (the login also reads a form body). Errors from the console's own network service say so.
+- 3DS app: signing in works on a console. The console's HTTP service was started without the memory a POST body is passed in (so only GETs worked); it now is. A failed sign-in is shown once, with the app version, and the profile list comes back to try again.
 
 ### Big changes
 

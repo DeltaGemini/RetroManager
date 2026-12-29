@@ -300,27 +300,37 @@ static void save_config(void) {
 }
 
 /* The server wants to know who's using the 3DS. Returns 1 when signed in. */
+/* 1 when signed in; 0 when the person backs out. A failure is shown once and the profile list comes back to try again. */
 static int sign_in_flow(void) {
-    ProfileCtx pc;
-    busy("Looking up the profiles...");
-    int rc = api_accounts(&api, &pc.acc);
-    if (rc || !pc.acc.login || !pc.acc.profile_count) {
-        message_box("Sign in", rc ? api.error : "This server doesn't have profiles switched on.", rc ? C_BAD : C_TEXT);
-        return 0;
+    for (;;) {
+        ProfileCtx pc;
+        busy("Looking up the profiles...");
+        int rc = api_accounts(&api, &pc.acc);
+        if (rc || !pc.acc.login || !pc.acc.profile_count) {
+            message_box("Sign in", rc ? api.error : "This server doesn't have profiles switched on.", rc ? C_BAD : C_TEXT);
+            api.error[0] = 0;
+            return 0;
+        }
+        ListView v = { .title = "Who's playing?", .count = pc.acc.profile_count, .row = profile_row, .ctx = &pc, .hint = "A: choose   B: cancel" };
+        ListPos pos = { 0 };
+        u32 key;
+        if (list_run(&v, &pos, &key) != LIST_CHOSEN) { api.error[0] = 0; return 0; }
+        const AccountProfile *p = &pc.acc.profiles[pos.sel];
+        char pin[16] = "";
+        if (p->has_pin && !ask_text("PIN", "", pin, sizeof pin, 1)) continue;
+        busy("Signing in...");
+        if (api_login(&api, p->name, pin)) {
+            char why[320];
+            snprintf(why, sizeof why, "%s\n\n(app %s)", api.error, APP_VERSION);
+            message_box("Sign in", why, C_BAD);
+            api.error[0] = 0;
+            continue;
+        }
+        str_copy(cfg.cookie, sizeof cfg.cookie, api.cookie);
+        str_copy(who, sizeof who, p->name);
+        save_config();
+        return 1;
     }
-    ListView v = { .title = "Who's playing?", .count = pc.acc.profile_count, .row = profile_row, .ctx = &pc, .hint = "A: choose   B: cancel" };
-    ListPos pos = { 0 };
-    u32 key;
-    if (list_run(&v, &pos, &key) != LIST_CHOSEN) return 0;
-    const AccountProfile *p = &pc.acc.profiles[pos.sel];
-    char pin[16] = "";
-    if (p->has_pin && !ask_text("PIN", "", pin, sizeof pin, 1)) return 0;
-    busy("Signing in...");
-    if (api_login(&api, p->name, pin)) { message_box("Sign in", api.error, C_BAD); return 0; }
-    str_copy(cfg.cookie, sizeof cfg.cookie, api.cookie);
-    str_copy(who, sizeof who, p->name);
-    save_config();
-    return 1;
 }
 
 #define WITH_SIGN_IN(rc, call) do { rc = (call); } while (rc == API_SIGN_IN && sign_in_flow())
@@ -634,7 +644,7 @@ static void download_progress(void *user, long long got, long long total) {
 /* Looks on the server for a newer build and offers it. `manual`: say so when there's nothing (or nothing to be had). */
 static void check_for_update(int manual) {
     UpdateInfo info;
-    if (!manual && !strcmp(APP_VERSION, "dev")) return;
+    if (!manual && !strncmp(APP_VERSION, "dev", 3)) return;
     busy("Looking for an update...");
     if (update_check(&api, &info)) {
         if (manual) message_box("Update", api.error, C_BAD);
@@ -791,7 +801,7 @@ static void home_screen(void) {
         int rc = load_home(&c);
         if (rc) {
             /* Still usable without the lists: the systems and settings are there */
-            if (rc != API_PENDING) message_box("Library", api.error, C_BAD);
+            if (rc != API_PENDING && api.error[0]) message_box("Library", api.error, C_BAD);
             memset(&c.home, 0, sizeof c.home);
         }
         c.total = c.home.count + 2;
