@@ -11,6 +11,7 @@
 #include "fetch.h"
 #include "json.h"
 #include "sha256.h"
+#include "sysinfo.h"
 #include "update.h"
 #include "util.h"
 
@@ -86,6 +87,16 @@ int main(int argc, char **argv) {
     Config again;
     config_defaults(&again);
     CHECK(config_load(&again, path) && !strcmp(again.server, argv[1]) && !strcmp(again.cookie, "rm_profile=abc") && !strcmp(again.saves_root, "sdmc:/roms/nds/saves"));
+
+    CHECK(again.all_systems == 0);
+    again.all_systems = 1;
+    CHECK(config_save(&again, path) == 0);
+    Config third;
+    config_defaults(&third);
+    CHECK(config_load(&third, path) && third.all_systems == 1);
+    CHECK(sysinfo_for("PSX")->runs_well && sysinfo_for("ps1")->runs_well && sysinfo_for("megadrive")->runs_well && sysinfo_for("nds")->runs_well);
+    CHECK(!sysinfo_for("n64")->runs_well && !sysinfo_for("neogeo")->runs_well && !sysinfo_for("arcade")->runs_well && !sysinfo_for("segacd")->runs_well);
+    CHECK(!sysinfo_for("something-new")->runs_well && !sysinfo_for("")->runs_well && sysinfo_for("snes")->year == 1990 && !strcmp(sysinfo_for("gba")->maker, "Nintendo"));
 
     Api api;
     api_init(&api, argv[1], "");
