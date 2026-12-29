@@ -4,6 +4,8 @@ Each version's big changes, then the bugs found and fixed since the version befo
 
 ## Unreleased
 
+- 3DS app 0.1.2: signing in no longer fails with the console's "No answer": the request body is sent aligned, and if the console's HTTP service still refuses it, again as a form (the login also reads a form body). Errors from the console's own network service say so.
+
 ### Big changes
 
 1. **A Nintendo 3DS app** (`3ds/`, a `.3dsx` for the Homebrew Launcher, built by CI): browse the library on the 3DS's two screens (cover and details on top, a touch list below): Continue playing, Recently added, Playing, Backlog, Favourites and collections, then every system. Search a list, mark favourites and play status, and **fetch** a game to the SD card (`roms/<system>/`, as the phone app does into RetroArch's folder), carrying on from where a cut-off download got to. It never overwrites a different file and never touches saves. It works over plain `http` on your own network, and with login on it signs in as a profile. See `3ds/README.md`.
