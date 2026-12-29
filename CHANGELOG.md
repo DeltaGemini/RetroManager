@@ -2,9 +2,11 @@
 
 Each version's big changes, then the bugs found and fixed since the version before. A release's page on GitHub shows its section of this file (`.github/workflows/release.yml`), so a version is tagged only once its section is here.
 
-## Unreleased
+## 2.11.1 (29 December 2026)
 
-- 3DS app: covers and system pictures were upside down and cut off on a console. The app now fills each texture in the GPU's own layout with the picture's first row in memory row 0, and tall covers (over 256 pixels high) load instead of showing only the name.
+### Bugs fixed
+
+- **3DS app: covers and system pictures were upside down and cut off.** Each picture is now laid out the way the console's graphics chip reads it, and tall covers (over 256 pixels high) load instead of showing only the name. A 3DS on 2.11.0 can update itself to this version from your server.
 
 ## 2.11.0 (29 December 2026)
 
