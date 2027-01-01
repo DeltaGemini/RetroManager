@@ -2,7 +2,7 @@
 
 Each version's big changes, then the bugs found and fixed since the version before. A release's page on GitHub shows its section of this file (`.github/workflows/release.yml`), so a version is tagged only once its section is here.
 
-## Unreleased
+## 2.12.0 (1 January 2027)
 
 ### Big changes
 
