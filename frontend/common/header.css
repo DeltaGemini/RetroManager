@@ -616,7 +616,7 @@ html:root[data-palette="eva-original"] {
     --eva-a: #f08724; --eva-b: #e31c18; --eva-c: #5ee39b; --eva-d: #487cff; --eva-ink: #060405;
     --bg-primary: #060405; --bg-secondary: #0d0a0a; --bg-tertiary: #1a1311; --bg-hover: #2c0402; --bg-modal: #0d0a0a;
     --text-primary: #f4e8dc; --text-secondary: #b79f8c;
-    --accent-pink: #f08724; --accent-orange: #e31c18; --accent-blue: #487cff; --border-color: #5a2a14; --success: #5ee39b;
+    --accent-pink: #c4560a; --accent-orange: #e31c18; --accent-blue: #487cff; --border-color: #5a2a14; --success: #5ee39b;
     --panel-scrim: rgba(6, 4, 5, 0.9);
     --card-scrim: linear-gradient(90deg, rgba(13, 10, 10, 0.94) 0%, rgba(13, 10, 10, 0.82) 55%, rgba(13, 10, 10, 0.6) 100%);
     --card-scrim-active: linear-gradient(90deg, rgba(61, 14, 10, 0.94) 0%, rgba(61, 14, 10, 0.82) 55%, rgba(61, 14, 10, 0.6) 100%);
@@ -629,7 +629,7 @@ html:root[data-palette="eva-modern"] {
     --eva-a: #d5b465; --eva-b: #e0361c; --eva-c: #5ee39b; --eva-d: #5a69c4; --eva-ink: #09090b;
     --bg-primary: #09090b; --bg-secondary: #0f0f12; --bg-tertiary: #18181b; --bg-hover: #27272a; --bg-modal: #18181b;
     --text-primary: #fafafa; --text-secondary: #9f9fa9;
-    --accent-pink: #d5b465; --accent-orange: #e0361c; --accent-blue: #5a69c4; --border-color: rgba(255, 255, 255, 0.15); --success: #5ee39b;
+    --accent-pink: #8f7332; --accent-orange: #e0361c; --accent-blue: #5a69c4; --border-color: rgba(255, 255, 255, 0.15); --success: #5ee39b;
     --panel-scrim: rgba(9, 9, 11, 0.9);
     --card-scrim: linear-gradient(90deg, rgba(24, 24, 27, 0.94) 0%, rgba(24, 24, 27, 0.82) 55%, rgba(24, 24, 27, 0.6) 100%);
     --card-scrim-active: linear-gradient(90deg, rgba(55, 45, 23, 0.94) 0%, rgba(55, 45, 23, 0.82) 55%, rgba(55, 45, 23, 0.6) 100%);
@@ -642,7 +642,7 @@ html:root[data-palette="eva-mono"] {
     --eva-a: #fafafa; --eva-b: #9c9c9c; --eva-c: #cfcfcf; --eva-d: #8a8a8a; --eva-ink: #0a0a0a;
     --bg-primary: #0a0a0a; --bg-secondary: #111111; --bg-tertiary: #171717; --bg-hover: #262626; --bg-modal: #171717;
     --text-primary: #f2f2f2; --text-secondary: #9c9c9c;
-    --accent-pink: #fafafa; --accent-orange: #b4b4b4; --accent-blue: #8a8a8a; --border-color: rgba(255, 255, 255, 0.16); --success: #cfcfcf;
+    --accent-pink: #6e6e6e; --accent-orange: #b4b4b4; --accent-blue: #8a8a8a; --border-color: rgba(255, 255, 255, 0.16); --success: #cfcfcf;
     --panel-scrim: rgba(10, 10, 10, 0.9);
     --card-scrim: linear-gradient(90deg, rgba(23, 23, 23, 0.94) 0%, rgba(23, 23, 23, 0.82) 55%, rgba(23, 23, 23, 0.6) 100%);
     --card-scrim-active: linear-gradient(90deg, rgba(58, 58, 58, 0.94) 0%, rgba(58, 58, 58, 0.82) 55%, rgba(58, 58, 58, 0.6) 100%);
@@ -693,4 +693,4 @@ html:root[data-palette="eva-original"] :is(.system-item, .game-item) { border-le
 html:root[data-palette="eva-original"] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) { border: 2px solid var(--eva-a); background: #000; }
 html:root[data-palette="eva-original"] .rm-menu { border: 2px solid var(--eva-a); background: #000; }
 /* Modern and Mono: quiet, with no glow */
-html:root[data-palette="eva-modern"] .rm-brand, html:root[data-palette="eva-mono"] .rm-brand { font-size: 0.95em; }
+/* (--accent-pink is the deeper fill that white lettering sits on in the pages; --eva-a is the bright one for rules, headings and the chosen item) */
