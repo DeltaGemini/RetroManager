@@ -2,6 +2,12 @@
 
 Each version's big changes, then the bugs found and fixed since the version before. A release's page on GitHub shows its section of this file (`.github/workflows/release.yml`), so a version is tagged only once its section is here.
 
+## Unreleased
+
+### Big changes
+
+- **Three Evangelion themes** in the 🎨 Theme menu, after EVA-UI's Original, Modern and Mono looks (MIT; notice in `docs/third-party.md`): black with orange and vermilion and a hazard stripe, quiet zinc with amber, and greys only. Colours and style only: no fonts, logos or artwork are included.
+
 ## 2.11.1 (29 December 2026)
 
 ### Bugs fixed
