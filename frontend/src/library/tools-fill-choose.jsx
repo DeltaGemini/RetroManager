@@ -71,7 +71,7 @@ function FillChooseStep({ fx }) {
                 <div className="fill-kind-head"><h4>{fillLabel(k)}</h4><span className="muted">{fillHas(g, k) ? 'it has one: ' : 'missing: '}{from.length ? `${from.length} source${from.length === 1 ? ' has' : 's have'} one` : look ? 'no source has one' : 'looking…'}</span></div>
                 <div className="fill-cands">
                     {fillHas(g, k) ? (
-                        <button className={`fill-cand ${wide ? 'wide' : ''} ${chosen === 'keep' ? 'on' : ''}`} aria-pressed={chosen === 'keep'} onClick={() => setChoice(prev => ({ ...prev, [`${fillKey(g)}|${k}`]: 'keep' }))}>
+                        <button className={`fill-cand now ${wide ? 'wide' : ''} ${chosen === 'keep' ? 'on' : ''}`} aria-pressed={chosen === 'keep'} onClick={() => setChoice(prev => ({ ...prev, [`${fillKey(g)}|${k}`]: 'keep' }))}>
                             <span className="art">{fileArt(k) || <img alt="What it has now" src={thumbUrl(320, g[k])} />}</span><span className="src">Now: keep it</span>
                             {isFile(k) && seeIt({ key: fillKey(g), kind: k, source: 'now' })}
                         </button>
@@ -117,7 +117,7 @@ function FillChooseStep({ fx }) {
                 <div className="fl">{fillLabel(k)}{!fillHas(g, k) && <><br /><span className="muted" style={{fontSize: 11, fontWeight: 400, textTransform: 'none', letterSpacing: 0}}>missing</span></>}</div>
                 <div className="fill-variants">
                     {fillHas(g, k) && (
-                        <button className={`fill-variant ${chosen === 'keep' ? 'on' : ''}`} aria-pressed={chosen === 'keep'} onClick={() => setChoice(prev => ({ ...prev, [`${fillKey(g)}|${k}`]: 'keep' }))}>
+                        <button className={`fill-variant now ${chosen === 'keep' ? 'on' : ''}`} aria-pressed={chosen === 'keep'} onClick={() => setChoice(prev => ({ ...prev, [`${fillKey(g)}|${k}`]: 'keep' }))}>
                             <span className="src">Now: keep it</span><span className="val">{fillText(k, g[k])}</span>
                         </button>
                     )}

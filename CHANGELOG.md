@@ -8,6 +8,10 @@ Each version's big changes, then the bugs found and fixed since the version befo
 
 - **Three Evangelion themes** in the 🎨 Theme menu, after EVA-UI's Original, Modern and Mono looks (MIT; notice in `docs/third-party.md`): black with orange and vermilion and a hazard stripe, quiet zinc with amber, and greys only. Colours and style only: no fonts, logos or artwork are included.
 
+### Bugs fixed
+
+- **Fill the gaps: the "Now" box stands out.** It is the picture or text every source is compared with, but it had only a faint dashed outline. It now has a solid frame and a filled "Now" label on top, in every theme, and stays distinct from the picked card's accent frame.
+
 ## 2.11.1 (29 December 2026)
 
 ### Bugs fixed

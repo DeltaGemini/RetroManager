@@ -1028,8 +1028,13 @@ button.fill-chip { cursor: pointer; }
 .fill-cands { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 6px; }
 .fill-cand { flex: 0 0 auto; width: 132px; display: flex; flex-direction: column; gap: 4px; background: var(--bg-tertiary); border: 2px solid transparent; border-radius: 8px; padding: 6px; text-align: left; position: relative; color: var(--text-primary); cursor: pointer; text-transform: none; letter-spacing: 0; font-weight: 400; }
 .fill-cand.wide { width: 196px; }
-.fill-cand.now { background: transparent; border: 1px dashed var(--border-color); cursor: default; }
+.fill-cand.now { background: var(--bg-secondary); border-color: var(--text-secondary); cursor: default; }
 .fill-cand.on { border-color: var(--accent-pink); }
+/* "Now" is the reference the other cards are compared with: a solid neutral frame and a filled label on top,
+   distinct from the accent frame of the picked card. */
+.fill-cand.now .src, .fill-variant.now .src { order: -1; align-self: flex-start; background: var(--text-primary); color: var(--bg-primary); border-radius: 4px; padding: 1px 7px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+.fill-cands .fill-cand.now { margin-right: 6px; }
+.fill-cand.now .art { border: 1px solid var(--border-color); }
 .fill-cand .art { aspect-ratio: 3 / 4; border-radius: 4px; overflow: hidden; background: var(--bg-secondary); display: grid; place-items: center; }
 .fill-cand.wide .art { aspect-ratio: 4 / 3; }
 .fill-cand .art img { width: 100%; height: 100%; object-fit: contain; display: block; }
@@ -1041,7 +1046,9 @@ button.fill-chip { cursor: pointer; }
 .fill-field .fl { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; padding-top: 7px; }
 .fill-variants { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .fill-variant { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px; align-items: start; text-align: left; background: var(--bg-tertiary); border: 2px solid transparent; border-radius: 6px; padding: 6px 8px; font-size: 13px; color: var(--text-primary); cursor: pointer; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.fill-variant.now { background: var(--bg-secondary); border-color: var(--text-secondary); }
 .fill-variant.on { border-color: var(--accent-pink); }
+.fill-variant.now .src { align-self: start; justify-self: start; }
 .fill-variant .src { font-weight: 700; font-size: 12px; }
 .fill-variant .val { min-width: 0; overflow-wrap: anywhere; white-space: pre-line; max-height: 9em; overflow-y: auto; }
 .fill-report { display: flex; flex-direction: column; gap: 8px; }
